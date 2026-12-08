@@ -17,6 +17,8 @@ public class ScreenManager
         ArgumentNullException.ThrowIfNull(newScreen);
         ArgumentNullException.ThrowIfNull(content);
 
+        LoadScreenContent(newScreen, content);
+        _currentScreen?.OnDeactivated();
         _currentScreen?.UnloadContent();
         foreach (GameScreen previousScreen in _previousScreens)
             previousScreen.UnloadContent();
@@ -24,7 +26,6 @@ public class ScreenManager
         _previousScreens.Clear();
         _content = content;
         _currentScreen = newScreen;
-        _currentScreen.LoadContent(content);
         _currentScreen.OnActivated();
     }
 
@@ -55,10 +56,10 @@ public class ScreenManager
         if (_currentScreen == null || _content == null)
             throw new InvalidOperationException("Cannot push a screen before the initial screen is loaded.");
 
+        LoadScreenContent(newScreen, _content);
         _currentScreen.OnDeactivated();
         _previousScreens.Push(_currentScreen);
         _currentScreen = newScreen;
-        _currentScreen.LoadContent(_content);
         _currentScreen.OnActivated();
     }
 
@@ -70,5 +71,18 @@ public class ScreenManager
         _currentScreen?.UnloadContent();
         _currentScreen = _previousScreens.Pop();
         _currentScreen.OnActivated();
+    }
+
+    private static void LoadScreenContent(GameScreen screen, ContentManager content)
+    {
+        try
+        {
+            screen.LoadContent(content);
+        }
+        catch
+        {
+            screen.UnloadContent();
+            throw;
+        }
     }
 }

@@ -40,6 +40,116 @@ namespace Dungeon
         public Vector2 DisplayTileSize =>
             new Vector2(TileWidth * _displayScale, TileHeight * _displayScale);
 
+        public bool TryGetTileCoordinates(Vector2 position, out Point tile)
+        {
+            float displayTileWidth = TileWidth * _displayScale;
+            float displayTileHeight = TileHeight * _displayScale;
+            int x = (int)MathF.Floor((position.X - _displayOffset.X) / displayTileWidth);
+            int y = (int)MathF.Floor((position.Y - _displayOffset.Y) / displayTileHeight);
+
+            if (x < 0 || y < 0 || x >= Width || y >= Height)
+            {
+                tile = Point.Zero;
+                return false;
+            }
+
+            tile = new Point(x, y);
+            return true;
+        }
+
+        public Vector2 GetTilePosition(Point tile)
+        {
+            if (tile.X < 0 || tile.Y < 0 || tile.X >= Width || tile.Y >= Height)
+                throw new ArgumentOutOfRangeException(nameof(tile));
+
+            return _displayOffset
+                + new Vector2(
+                    tile.X * TileWidth * _displayScale,
+                    tile.Y * TileHeight * _displayScale);
+        }
+
+        public Rectangle GetTileBounds(Point tile)
+        {
+            Vector2 position = GetTilePosition(tile);
+            Vector2 size = DisplayTileSize;
+            return new Rectangle(
+                (int)MathF.Round(position.X),
+                (int)MathF.Round(position.Y),
+                (int)MathF.Ceiling(size.X),
+                (int)MathF.Ceiling(size.Y));
+        }
+
+        public bool IsPassable(Point tile)
+        {
+            if (tile.X < 0 || tile.Y < 0 || tile.X >= Width || tile.Y >= Height)
+                return false;
+
+            TilemapLayer floorLayer = GetLayer("WallsFloors");
+            int floorX = tile.X - floorLayer.X;
+            int floorY = tile.Y - floorLayer.Y;
+            if (floorX < 0 || floorY < 0
+                || floorX >= floorLayer.Width
+                || floorY >= floorLayer.Height
+                || floorLayer.Data[floorY * floorLayer.Width + floorX] == 0)
+            {
+                return false;
+            }
+
+            TilemapLayer impassibleLayer = GetLayer("Impassible");
+            int localX = tile.X - impassibleLayer.X;
+            int localY = tile.Y - impassibleLayer.Y;
+            if (localX < 0 || localY < 0
+                || localX >= impassibleLayer.Width
+                || localY >= impassibleLayer.Height)
+            {
+                return false;
+            }
+
+            return impassibleLayer.Data[localY * impassibleLayer.Width + localX] == 0;
+        }
+
+        public bool HasClearPath(Vector2 start, Vector2 destination, float radius = 0f)
+        {
+            if (radius < 0f)
+                throw new ArgumentOutOfRangeException(nameof(radius));
+
+            float minimumTileSize = Math.Min(
+                TileWidth * _displayScale,
+                TileHeight * _displayScale);
+            Vector2 delta = destination - start;
+            int steps = Math.Max(1, (int)MathF.Ceiling(delta.Length() / (minimumTileSize * 0.25f)));
+
+            for (int step = 0; step <= steps; step++)
+            {
+                Vector2 position = start + delta * (step / (float)steps);
+                if (!IsCirclePassableAt(position, radius))
+                    return false;
+            }
+
+            return true;
+        }
+
+        private bool IsCirclePassableAt(Vector2 position, float radius)
+        {
+            if (!IsPassableAt(position))
+                return false;
+            if (radius == 0f)
+                return true;
+
+            float diagonalRadius = radius * MathF.Sqrt(0.5f);
+            return IsPassableAt(position + new Vector2(radius, 0f))
+                && IsPassableAt(position - new Vector2(radius, 0f))
+                && IsPassableAt(position + new Vector2(0f, radius))
+                && IsPassableAt(position - new Vector2(0f, radius))
+                && IsPassableAt(position + new Vector2(diagonalRadius, diagonalRadius))
+                && IsPassableAt(position + new Vector2(diagonalRadius, -diagonalRadius))
+                && IsPassableAt(position + new Vector2(-diagonalRadius, diagonalRadius))
+                && IsPassableAt(position - new Vector2(diagonalRadius, diagonalRadius));
+        }
+
+        private bool IsPassableAt(Vector2 position) =>
+            TryGetTileCoordinates(position, out Point tile) && IsPassable(tile);
+
         public void FitToViewport(int viewportWidth, int viewportHeight)
         {
             if (viewportWidth <= 0 || viewportHeight <= 0 || Width <= 0 || Height <= 0)

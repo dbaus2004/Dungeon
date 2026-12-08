@@ -26,7 +26,7 @@ public sealed class AttackLog : IDisposable
         _pixel.SetData(new[] { Color.White });
     }
 
-    public void Draw(string text)
+    public void Draw(string text, int bottomInset = 0)
     {
         if (string.IsNullOrWhiteSpace(text))
             return;
@@ -36,7 +36,9 @@ public sealed class AttackLog : IDisposable
         List<string> lines = WrapText(text, maxTextWidth);
 
         float lineHeight = _font.LineSpacing * Scale;
-        int maxLines = Math.Max(1, (int)((viewport.Height - Margin * 2f - Padding * 2f) / lineHeight));
+        int maxLines = Math.Max(
+            1,
+            (int)((viewport.Height - bottomInset - Margin * 2f - Padding * 2f) / lineHeight));
 
         if (lines.Count > maxLines)
             lines = lines.GetRange(lines.Count - maxLines, maxLines);
@@ -44,7 +46,7 @@ public sealed class AttackLog : IDisposable
         float panelWidth = Math.Min(500f, viewport.Width * 0.4f);
         float panelHeight = lines.Count * lineHeight + Padding * 2f;
         float panelX = viewport.Width - panelWidth - Margin;
-        float panelY = viewport.Height - panelHeight - Margin;
+        float panelY = viewport.Height - panelHeight - Margin - bottomInset;
 
         _spriteBatch.Draw(
             _pixel,

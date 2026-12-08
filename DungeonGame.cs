@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using Dungeon.Collisions;
 using Dungeon.Input;
+using Dungeon.Persistence;
 using System;
 
 namespace Dungeon;
@@ -14,6 +15,7 @@ public class DungeonGame : Game
     private SpriteBatch _spriteBatch;
     private ScreenManager _screenManager;
     private InputState _inputState;
+    private readonly GameSaveStore _saveStore = new();
     public DungeonGame()
     {
         _graphics = new GraphicsDeviceManager(this);
@@ -40,23 +42,66 @@ public class DungeonGame : Game
     protected override void LoadContent()
     {
         _spriteBatch = new SpriteBatch(GraphicsDevice);
-        _screenManager.ChangeScreen(
-            new DemoScreen(_inputState, _spriteBatch, GraphicsDevice, this),
-            Content
-        );
+        _screenManager.ChangeScreen(CreateMainMenu(), Content);
     }
 
     protected override void Update(GameTime gameTime)
     {
         base.Update(gameTime);
 
-        if (_inputState.IsNewKeyPress(Keys.Escape) && !_screenManager.HandleCancel())
+        if (_inputState.IsNewKeyPress(Keys.Escape))
         {
-            Exit();
+            _screenManager.HandleCancel();
             return;
         }
 
         _screenManager.Update(gameTime);
+    }
+
+    private MainMenuScreen CreateMainMenu() =>
+        new(
+            _inputState,
+            _spriteBatch,
+            GraphicsDevice,
+            _saveStore,
+            StartNewGame,
+            StartLoadedGame,
+            Exit);
+
+    private void StartNewGame() =>
+        _screenManager.ChangeScreen(CreateDemoScreen(), Content);
+
+    private void StartLoadedGame(GameSaveData saveData) =>
+        _screenManager.ChangeScreen(CreateDemoScreen(saveData), Content);
+
+    private DemoScreen CreateDemoScreen(GameSaveData saveData = null) =>
+        new(
+            _inputState,
+            _spriteBatch,
+            GraphicsDevice,
+            this,
+            saveData: saveData,
+            openPauseMenu: OpenPauseMenu);
+
+    private void OpenPauseMenu(DemoScreen gameplay)
+    {
+        _screenManager.PushScreen(
+            new PauseMenuScreen(
+                _inputState,
+                _spriteBatch,
+                GraphicsDevice,
+                _saveStore,
+                gameplay,
+                _screenManager.PopScreen,
+                slot =>
+                {
+                    _saveStore.Save(slot, gameplay.CaptureSaveData());
+                    gameplay.MarkSaved();
+                },
+                slot => StartLoadedGame(_saveStore.Load(slot)),
+                () => _screenManager.ChangeScreen(CreateMainMenu(), Content),
+                Exit,
+                () => gameplay.HasUnsavedChanges));
     }
 
     protected override void Draw(GameTime gameTime)

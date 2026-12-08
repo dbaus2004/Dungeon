@@ -21,6 +21,17 @@ namespace Dungeon.Objects
             HP = maxHP;
         }
 
+        public void RestoreVitals(uint maxHP, uint currentHP)
+        {
+            if (maxHP == 0)
+                throw new ArgumentOutOfRangeException(nameof(maxHP), "Maximum HP must be greater than zero.");
+            if (currentHP > maxHP)
+                throw new ArgumentOutOfRangeException(nameof(currentHP), "Current HP cannot exceed maximum HP.");
+
+            MaxHP = maxHP;
+            HP = currentHP;
+        }
+
         public void TakeDamage(uint damage)
         {
             HP = damage >= HP ? 0 : HP - damage;

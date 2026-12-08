@@ -793,6 +793,19 @@
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/arrow_1.png
 
+#begin 2D Pixel Dungeon Asset Pack/interface/arrow_1.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/arrow_1.png;arrow_1.png
+
 #begin 2D Pixel Dungeon Asset Pack/interface/arrow_2.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -805,6 +818,19 @@
 /processorParam:TextureFormat=Color
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/arrow_2.png
+
+#begin 2D Pixel Dungeon Asset Pack/interface/arrow_2.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/arrow_2.png;arrow_2.png
 
 #begin 2D Pixel Dungeon Asset Pack/interface/arrow_3.png
 /importer:TextureImporter
@@ -819,6 +845,19 @@
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/arrow_3.png
 
+#begin 2D Pixel Dungeon Asset Pack/interface/arrow_3.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/arrow_3.png;arrow_3.png
+
 #begin 2D Pixel Dungeon Asset Pack/interface/arrow_4.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -831,6 +870,19 @@
 /processorParam:TextureFormat=Color
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/arrow_4.png
+
+#begin 2D Pixel Dungeon Asset Pack/interface/arrow_4.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/arrow_4.png;arrow_4.png
 
 #begin 2D Pixel Dungeon Asset Pack/interface/square_left_1.png
 /importer:TextureImporter
@@ -845,6 +897,19 @@
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_left_1.png
 
+#begin 2D Pixel Dungeon Asset Pack/interface/square_left_1.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_left_1.png;square_left_1.png
+
 #begin 2D Pixel Dungeon Asset Pack/interface/square_left_2_1.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -857,6 +922,19 @@
 /processorParam:TextureFormat=Color
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_left_2_1.png
+
+#begin 2D Pixel Dungeon Asset Pack/interface/square_left_2_1.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_left_2_1.png;square_left_2_1.png
 
 #begin 2D Pixel Dungeon Asset Pack/interface/square_left_2_2.png
 /importer:TextureImporter
@@ -871,6 +949,19 @@
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_left_2_2.png
 
+#begin 2D Pixel Dungeon Asset Pack/interface/square_left_2_2.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_left_2_2.png;square_left_2_2.png
+
 #begin 2D Pixel Dungeon Asset Pack/interface/square_left_2_3.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -883,6 +974,19 @@
 /processorParam:TextureFormat=Color
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_left_2_3.png
+
+#begin 2D Pixel Dungeon Asset Pack/interface/square_left_2_3.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_left_2_3.png;square_left_2_3.png
 
 #begin 2D Pixel Dungeon Asset Pack/interface/square_left_2_4.png
 /importer:TextureImporter
@@ -897,6 +1001,19 @@
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_left_2_4.png
 
+#begin 2D Pixel Dungeon Asset Pack/interface/square_left_2_4.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_left_2_4.png;square_left_2_4.png
+
 #begin 2D Pixel Dungeon Asset Pack/interface/square_left_2.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -909,6 +1026,19 @@
 /processorParam:TextureFormat=Color
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_left_2.png
+
+#begin 2D Pixel Dungeon Asset Pack/interface/square_left_2.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_left_2.png;square_left_2.png
 
 #begin 2D Pixel Dungeon Asset Pack/interface/square_left_3.png
 /importer:TextureImporter
@@ -923,6 +1053,19 @@
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_left_3.png
 
+#begin 2D Pixel Dungeon Asset Pack/interface/square_left_3.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_left_3.png;square_left_3.png
+
 #begin 2D Pixel Dungeon Asset Pack/interface/square_left_4.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -935,6 +1078,19 @@
 /processorParam:TextureFormat=Color
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_left_4.png
+
+#begin 2D Pixel Dungeon Asset Pack/interface/square_left_4.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_left_4.png;square_left_4.png
 
 #begin 2D Pixel Dungeon Asset Pack/interface/square_right_1.png
 /importer:TextureImporter
@@ -949,6 +1105,19 @@
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_right_1.png
 
+#begin 2D Pixel Dungeon Asset Pack/interface/square_right_1.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_right_1.png;square_right_1.png
+
 #begin 2D Pixel Dungeon Asset Pack/interface/square_right_2_1.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -961,6 +1130,19 @@
 /processorParam:TextureFormat=Color
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_right_2_1.png
+
+#begin 2D Pixel Dungeon Asset Pack/interface/square_right_2_1.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_right_2_1.png;square_right_2_1.png
 
 #begin 2D Pixel Dungeon Asset Pack/interface/square_right_2_2.png
 /importer:TextureImporter
@@ -975,6 +1157,19 @@
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_right_2_2.png
 
+#begin 2D Pixel Dungeon Asset Pack/interface/square_right_2_2.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_right_2_2.png;square_right_2_2.png
+
 #begin 2D Pixel Dungeon Asset Pack/interface/square_right_2_3.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -987,6 +1182,19 @@
 /processorParam:TextureFormat=Color
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_right_2_3.png
+
+#begin 2D Pixel Dungeon Asset Pack/interface/square_right_2_3.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_right_2_3.png;square_right_2_3.png
 
 #begin 2D Pixel Dungeon Asset Pack/interface/square_right_2_4.png
 /importer:TextureImporter
@@ -1001,6 +1209,19 @@
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_right_2_4.png
 
+#begin 2D Pixel Dungeon Asset Pack/interface/square_right_2_4.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_right_2_4.png;square_right_2_4.png
+
 #begin 2D Pixel Dungeon Asset Pack/interface/square_right_2.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -1013,6 +1234,19 @@
 /processorParam:TextureFormat=Color
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_right_2.png
+
+#begin 2D Pixel Dungeon Asset Pack/interface/square_right_2.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_right_2.png;square_right_2.png
 
 #begin 2D Pixel Dungeon Asset Pack/interface/square_right_3.png
 /importer:TextureImporter
@@ -1027,6 +1261,19 @@
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_right_3.png
 
+#begin 2D Pixel Dungeon Asset Pack/interface/square_right_3.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_right_3.png;square_right_3.png
+
 #begin 2D Pixel Dungeon Asset Pack/interface/square_right_4.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -1039,6 +1286,19 @@
 /processorParam:TextureFormat=Color
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_right_4.png
+
+#begin 2D Pixel Dungeon Asset Pack/interface/square_right_4.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_right_4.png;square_right_4.png
 
 #begin 2D Pixel Dungeon Asset Pack/interface/square_up_down_1.png
 /importer:TextureImporter
@@ -1053,6 +1313,19 @@
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_up_down_1.png
 
+#begin 2D Pixel Dungeon Asset Pack/interface/square_up_down_1.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_up_down_1.png;square_up_down_1.png
+
 #begin 2D Pixel Dungeon Asset Pack/interface/square_up_down_2.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -1065,6 +1338,19 @@
 /processorParam:TextureFormat=Color
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_up_down_2.png
+
+#begin 2D Pixel Dungeon Asset Pack/interface/square_up_down_2.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_up_down_2.png;square_up_down_2.png
 
 #begin 2D Pixel Dungeon Asset Pack/interface/square_up_down_3.png
 /importer:TextureImporter
@@ -1079,6 +1365,19 @@
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_up_down_3.png
 
+#begin 2D Pixel Dungeon Asset Pack/interface/square_up_down_3.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_up_down_3.png;square_up_down_3.png
+
 #begin 2D Pixel Dungeon Asset Pack/interface/square_up_down_4.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -1091,6 +1390,19 @@
 /processorParam:TextureFormat=Color
 /processorParam:Version=3.8.5.1
 /build:2D Pixel Dungeon Asset Pack/interface/square_up_down_4.png
+
+#begin 2D Pixel Dungeon Asset Pack/interface/square_up_down_4.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/processorParam:Version=3.8.5.1
+/build:2D Pixel Dungeon Asset Pack/interface/square_up_down_4.png;square_up_down_4.png
 
 #begin 2D Pixel Dungeon Asset Pack/items and trap_animation/arrow/arrow_1.png
 /importer:TextureImporter

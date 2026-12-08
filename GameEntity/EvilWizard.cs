@@ -18,7 +18,7 @@ namespace Dungeon.Objects
 
             Name = "Evil Wizard";
             uint maxHP = 0;
-            for (int i = 0; i < 10; i++)
+            for (int i = 0; i < 2; i++)
                 maxHP += (uint)diceRoller.Roll(DiceType.d10);
             SetMaxHP(maxHP);
 
@@ -35,7 +35,7 @@ namespace Dungeon.Objects
             PsychicPercent = RandomHelper.Next(-90, 89);
             True = DamageResistanceLevel.Normal;
             Sprite.Position = position;
-            AC = 20;
+            AC = 10;
         }
     }
 }

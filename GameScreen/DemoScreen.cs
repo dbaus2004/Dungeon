@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using Dungeon.Collisions;
@@ -6,11 +7,13 @@ using Dungeon.Input;
 using Dungeon.Menu;
 using Dungeon.Objects;
 using Dungeon.ParticleSystem;
+using Dungeon.Persistence;
 using Dungeon.Sprites;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using Microsoft.Xna.Framework.Media;
 
 namespace Dungeon;
@@ -24,48 +27,48 @@ public class DemoScreen : GameScreen
     private readonly CombatResolver _combatResolver;
     private readonly IEntityFactory _entityFactory;
     private readonly Tilemap _tilemap;
+    private readonly string _mapFilename;
+    private readonly GameSaveData _initialSaveData;
+    private readonly Action<DemoScreen> _openPauseMenu;
     private AttackLog _attackLog;
     private SpriteFont _attackLogFont;
     private EntityDescription _entityDescription;
-    private string _latestAttackLog = "Right click for info, left click to shoot";
+    private PlayerMenu _playerMenu;
+    private AttackDescriptionMenu _attackDescriptionMenu;
+    private PlayerChar _playerCharacter;
+    private AttackStruct? _selectedAttack;
+    private int? _selectedAttackIndex;
+    private string _latestAttackLog = "Choose an attack from the menu below.";
     private SoundEffect _fireballShoot;
     private SoundEffect _fireballHit;
     private SoundEffect _deathSound;
     private Song _backgroundMusic;
     private readonly IInputState _inputState;
-    private readonly InputAction _shootAction = new InputAction(
-        null,
-        null,
-        true,
-        leftMouseButton: true
-    );
-    private readonly InputAction _inspectAction = new InputAction(
-        null,
-        null,
-        true,
-        rightMouseButton: true
-    );
     private readonly List<FireballSprite> _fireballs = new List<FireballSprite>();
+    private readonly Texture2D[] _aimArrowTextures = new Texture2D[4];
     private ContentManager _content;
     private FireballExplosion _fireballExplosion;
     private GameTime _gameTime;
+    private Vector2 _aimMousePosition;
 
     private readonly List<Entity> _entities = new();
     private readonly List<Entity> _mobs = new();
+    private readonly Dictionary<Point, double> _reachableMovementTiles = new();
+    private Texture2D _movementHighlightPixel;
+    private bool _movementMode;
     public Entity Player { get; private set; }
+    public bool HasUnsavedChanges { get; private set; }
+
+    private static readonly (int X, int Y)[] MovementDirections =
+    {
+        (-1, -1), (0, -1), (1, -1),
+        (-1, 0),             (1, 0),
+        (-1, 1),  (0, 1),  (1, 1)
+    };
 
     private const string DefaultMapFilename = "DemoDungeon.tmj";
     private const string DefaultTilesetAssetName =
         "2D Pixel Dungeon Asset Pack/character and tileset/Dungeon_Tileset.png";
-
-    private static readonly AttackDefinition FireballAttack = new(
-        "Fireball",
-        10,
-        ENUM.Damage.Heat,
-        ENUM.DamageType.Magic,
-        ENUM.DiceType.d10,
-        5
-    );
 
     public DemoScreen(
         IInputState inputState,
@@ -75,7 +78,9 @@ public class DemoScreen : GameScreen
         IDiceRoller diceRoller = null,
         IEntityFactory entityFactory = null,
         string mapFilename = DefaultMapFilename,
-        string tilesetAssetName = DefaultTilesetAssetName
+        string tilesetAssetName = DefaultTilesetAssetName,
+        GameSaveData saveData = null,
+        Action<DemoScreen> openPauseMenu = null
     )
     {
         _game = game;
@@ -85,7 +90,10 @@ public class DemoScreen : GameScreen
         _diceRoller = diceRoller ?? Dice.DefaultRoller;
         _combatResolver = new CombatResolver(_diceRoller);
         _entityFactory = entityFactory ?? new EntityFactory(_diceRoller);
+        _mapFilename = mapFilename;
         _tilemap = new Tilemap(mapFilename, tilesetAssetName);
+        _initialSaveData = saveData;
+        _openPauseMenu = openPauseMenu;
     }
 
     public override void LoadContent(ContentManager content)
@@ -94,6 +102,13 @@ public class DemoScreen : GameScreen
 
         _attackLogFont = content.Load<SpriteFont>("arial");
         _attackLog = new AttackLog(_spriteBatch, _attackLogFont, _graphicsDevice);
+        _movementHighlightPixel = new Texture2D(_graphicsDevice, 1, 1);
+        _movementHighlightPixel.SetData(new[] { Color.White });
+        for (int i = 0; i < _aimArrowTextures.Length; i++)
+        {
+            _aimArrowTextures[i] = content.Load<Texture2D>(
+                $"2D Pixel Dungeon Asset Pack/interface/arrow_{i + 1}");
+        }
 
         _fireballShoot = content.Load<SoundEffect>("DungeonSFX/10_human_special_atk_2");
         _fireballHit = content.Load<SoundEffect>("DungeonSFX/20_orc_special_atk");
@@ -130,6 +145,20 @@ public class DemoScreen : GameScreen
             throw new InvalidDataException("Expected at least one enemy spawn in Char/MobSpawn.");
 
         Player = _entityFactory.CreatePlayer(playerSpawns[0]);
+        _playerCharacter = Player as PlayerChar
+            ?? throw new InvalidDataException("The player entity must implement PlayerChar.");
+        _playerMenu = new PlayerMenu(
+            _playerCharacter,
+            _spriteBatch,
+            _attackLogFont,
+            _graphicsDevice,
+            content
+        );
+        _attackDescriptionMenu = new AttackDescriptionMenu(
+            _spriteBatch,
+            _attackLogFont,
+            _graphicsDevice
+        );
         _entities.Add(Player);
 
         foreach ((int spawnGid, Vector2 position) in mobSpawns)
@@ -138,6 +167,9 @@ public class DemoScreen : GameScreen
             _mobs.Add(mob);
             _entities.Add(mob);
         }
+
+        if (_initialSaveData != null)
+            RestoreGameSave(_initialSaveData);
 
         foreach (Entity entity in _entities)
         {
@@ -156,6 +188,10 @@ public class DemoScreen : GameScreen
     {
         MediaPlayer.Stop();
         _attackLog?.Dispose();
+        _playerMenu?.Dispose();
+        _attackDescriptionMenu?.Dispose();
+        _movementHighlightPixel?.Dispose();
+        _movementHighlightPixel = null;
         if (_fireballExplosion != null)
         {
             _game.Components.Remove(_fireballExplosion);
@@ -189,19 +225,46 @@ public class DemoScreen : GameScreen
 
     public override bool HandleCancel()
     {
-        if (_entityDescription?.IsOpen != true)
+        if (_openPauseMenu == null)
             return false;
 
-        _entityDescription.Close();
+        _openPauseMenu(this);
         return true;
     }
 
     public override void Update(GameTime gameTime)
     {
         _gameTime = gameTime;
-        if (_inspectAction.Occurred(_inputState, null, out _))
+        Point mousePosition = _inputState.MousePosition;
+        _aimMousePosition = new Vector2(mousePosition.X, mousePosition.Y);
+        if (_inputState.IsNewKeyPress(Keys.Space))
+        {
+            EndTurn();
+            return;
+        }
+
+        if (_inputState.IsNewRightMouseButtonPress())
         {
             Point mouse = _inputState.MousePosition;
+            if (_playerMenu.Contains(mouse))
+            {
+                if (_playerMenu.TryGetAttackIndex(mouse, out int attackIndex))
+                {
+                    _attackDescriptionMenu.Show(_playerCharacter.Attacks[attackIndex]);
+                }
+                else
+                {
+                    CancelMovement();
+                    ClearSelectedAttack();
+                    _attackDescriptionMenu.Close();
+                }
+
+                return;
+            }
+
+            CancelMovement();
+            ClearSelectedAttack();
+            _attackDescriptionMenu.Close();
             var clickBounds = new BoundingRectangle(mouse.X, mouse.Y, 1, 1);
 
             // Check from last drawn to first, in case entities overlap.
@@ -229,23 +292,62 @@ public class DemoScreen : GameScreen
 
             _entityDescription?.Close();
         }
-        if (Player.IsAlive && _shootAction.Occurred(_inputState, null, out _))
+
+        if (Player.IsAlive && _inputState.IsNewLeftMouseButtonPress())
         {
             Point mouse = _inputState.MousePosition;
+            if (_playerMenu.Contains(mouse))
+            {
+                if (_playerMenu.IsEndTurnButton(mouse))
+                {
+                    EndTurn();
+                }
+                else if (_playerMenu.TryGetAttackIndex(mouse, out int attackIndex))
+                {
+                    SelectAttack(attackIndex);
+                }
+
+                return;
+            }
+
+            if (IsPlayerClicked(mouse))
+            {
+                if (_movementMode)
+                    CancelMovement();
+                else
+                    StartMovement();
+                return;
+            }
+
+            if (_movementMode)
+            {
+                TryMovePlayer(mouse);
+                return;
+            }
+
+            if (_attackDescriptionMenu.IsOpen)
+                _attackDescriptionMenu.Close();
+
+            if (!_selectedAttack.HasValue)
+                return;
+
+            AttackStruct attack = _selectedAttack.Value;
+            ClearSelectedAttack();
             Vector2 target = new Vector2(mouse.X, mouse.Y);
 
-            if (
-                Player.Sprite is WizardSprite wizardSprite
+            if (Player.Sprite is WizardSprite wizardSprite
+                && IsShotValid(wizardSprite, target, attack)
                 && wizardSprite.TryShootAt(
                     _fireballExplosion,
                     target,
-                    out FireballSprite fireball
-                )
-            )
+                    out FireballSprite fireball))
             {
                 fireball.LoadContent(_content);
                 _fireballs.Add(fireball);
                 _fireballShoot.Play();
+                _playerCharacter.ActionPointsCurrent -= attack.ActionPoints;
+                _latestAttackLog = $"{attack.name} launched.";
+                HasUnsavedChanges = true;
 
                 foreach (Entity mob in _mobs)
                 {
@@ -255,7 +357,7 @@ public class DemoScreen : GameScreen
                     CombatResult result = _combatResolver.Resolve(
                         Player,
                         mob,
-                        FireballAttack
+                        attack
                     );
                     _latestAttackLog = result.Log;
 
@@ -265,6 +367,10 @@ public class DemoScreen : GameScreen
                     _fireballHit.Play();
                     break;
                 }
+            }
+            else
+            {
+                _latestAttackLog = "The shot is out of range or blocked by impassable tiles.";
             }
         }
         for (int i = _fireballs.Count - 1; i >= 0; i--)
@@ -280,6 +386,7 @@ public class DemoScreen : GameScreen
     public override void Draw(SpriteBatch spriteBatch)
     {
         _tilemap.Draw(_gameTime, spriteBatch);
+        DrawMovementRange(spriteBatch);
         if (Player.IsAlive)
             Player.Sprite.Draw(_gameTime, spriteBatch);
         foreach (Entity mob in _mobs)
@@ -290,11 +397,413 @@ public class DemoScreen : GameScreen
 
         foreach (FireballSprite fireball in _fireballs)
             fireball.Draw(_gameTime, spriteBatch);
+        DrawAttackPreview(spriteBatch);
     }
 
     public override void DrawOverlay(SpriteBatch spriteBatch)
     {
-        _attackLog.Draw(_latestAttackLog);
+        _attackLog.Draw(_latestAttackLog, _playerMenu?.Height ?? 0);
         _entityDescription?.Draw(_gameTime);
+        _playerMenu?.Draw(
+            _gameTime,
+            Player,
+            _selectedAttackIndex,
+            _selectedAttack,
+            _movementMode);
+        _attackDescriptionMenu?.Draw(_gameTime);
+    }
+
+    private bool IsPlayerClicked(Point mouse)
+    {
+        var clickBounds = new BoundingRectangle(mouse.X, mouse.Y, 1, 1);
+        return Player.Sprite.HitBox is BoundingRectangle playerBounds
+            && playerBounds.CollidesWith(clickBounds);
+    }
+
+    private void StartMovement()
+    {
+        if (!_tilemap.TryGetTileCoordinates(Player.Sprite.Position, out Point playerTile))
+            throw new InvalidDataException("The player is not positioned on a map tile.");
+
+        ClearSelectedAttack();
+        _attackDescriptionMenu.Close();
+        _entityDescription?.Close();
+        _movementMode = true;
+        _reachableMovementTiles.Clear();
+
+        var pending = new PriorityQueue<Point, double>();
+        _reachableMovementTiles.Add(playerTile, 0d);
+        pending.Enqueue(playerTile, 0d);
+
+        while (pending.TryDequeue(out Point tile, out double distance))
+        {
+            if (distance > _reachableMovementTiles[tile])
+                continue;
+
+            foreach ((int x, int y) in MovementDirections)
+            {
+                int nextX = tile.X + x;
+                int nextY = tile.Y + y;
+                var nextTile = new Point(nextX, nextY);
+                if (!IsMovementTileAccessible(nextTile))
+                    continue;
+
+                bool diagonal = x != 0 && y != 0;
+                if (diagonal
+                    && (!IsMovementTileAccessible(new Point(tile.X + x, tile.Y))
+                        || !IsMovementTileAccessible(new Point(tile.X, tile.Y + y))))
+                {
+                    continue;
+                }
+
+                double stepCost = diagonal ? Math.Sqrt(2d) : 1d;
+                double newDistance = distance + stepCost;
+                if (newDistance > _playerCharacter.CurrentSpeed
+                    || (_reachableMovementTiles.TryGetValue(nextTile, out double oldDistance)
+                        && oldDistance <= newDistance))
+                {
+                    continue;
+                }
+
+                _reachableMovementTiles[nextTile] = newDistance;
+                pending.Enqueue(nextTile, newDistance);
+            }
+        }
+
+        _latestAttackLog = "Choose a highlighted tile to move to, or right-click to cancel.";
+    }
+
+    private bool IsMovementTileAccessible(Point tile)
+    {
+        if (!_tilemap.IsPassable(tile))
+            return false;
+
+        foreach (Entity entity in _entities)
+        {
+            if (entity == Player || !entity.IsAlive)
+                continue;
+
+            if (_tilemap.TryGetTileCoordinates(entity.Sprite.Position, out Point occupiedTile)
+                && occupiedTile == tile)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void TryMovePlayer(Point mouse)
+    {
+        var position = new Vector2(mouse.X, mouse.Y);
+        if (!_tilemap.TryGetTileCoordinates(position, out Point destination)
+            || !_reachableMovementTiles.TryGetValue(destination, out double movementCost))
+        {
+            _latestAttackLog = "That tile is blocked or outside your movement range.";
+            return;
+        }
+
+        Player.Sprite.Position = _tilemap.GetTilePosition(destination);
+        _playerCharacter.CurrentSpeed = Math.Max(
+            0d,
+            _playerCharacter.CurrentSpeed - movementCost);
+        HasUnsavedChanges = true;
+        CancelMovement();
+        _latestAttackLog = $"Moved {movementCost:0.##} tiles.";
+    }
+
+    private void CancelMovement()
+    {
+        _movementMode = false;
+        _reachableMovementTiles.Clear();
+    }
+
+    private void DrawMovementRange(SpriteBatch spriteBatch)
+    {
+        if (!_movementMode)
+            return;
+
+        if (!_tilemap.TryGetTileCoordinates(Player.Sprite.Position, out Point playerTile))
+            return;
+
+        foreach (Point tile in _reachableMovementTiles.Keys)
+        {
+            if (tile == playerTile)
+                continue;
+
+            spriteBatch.Draw(
+                _movementHighlightPixel,
+                _tilemap.GetTileBounds(tile),
+                Color.LimeGreen * 0.3f);
+        }
+    }
+
+    private void DrawAttackPreview(SpriteBatch spriteBatch)
+    {
+        if (!_selectedAttack.HasValue || Player.Sprite is not WizardSprite wizardSprite)
+            return;
+
+        AttackStruct attack = _selectedAttack.Value;
+        Vector2 origin = wizardSprite.Center;
+        Vector2 tileSize = _tilemap.DisplayTileSize;
+        float radius = (float)(attack.Range * tileSize.X);
+        const int circleSegments = 96;
+        Vector2 previous = origin + new Vector2(radius, 0f);
+        for (int i = 1; i <= circleSegments; i++)
+        {
+            float angle = MathHelper.TwoPi * i / circleSegments;
+            Vector2 next = origin + new Vector2(
+                MathF.Cos(angle) * radius,
+                MathF.Sin(angle) * radius);
+            DrawPixelLine(spriteBatch, previous, next, Color.Cyan * 0.65f, 2f);
+            previous = next;
+        }
+
+        bool validShot = IsShotValid(wizardSprite, _aimMousePosition, attack);
+        Color lineColor = validShot ? Color.White : Color.Red;
+        Vector2 line = _aimMousePosition - origin;
+        float lineLength = line.Length();
+        if (lineLength <= 0f)
+            return;
+
+        Vector2 direction = line / lineLength;
+        float arrowLength = Math.Max(12f, Math.Min(tileSize.X, tileSize.Y) * 0.35f);
+        float arrowSpacing = arrowLength * 1.4f;
+        float rotation = MathF.Atan2(direction.Y, direction.X) - MathHelper.PiOver2;
+        int arrowIndex = 0;
+        for (float distance = arrowSpacing * 0.5f;
+            distance <= lineLength;
+            distance += arrowSpacing)
+        {
+            Texture2D texture = _aimArrowTextures[arrowIndex++ % _aimArrowTextures.Length];
+            float scale = arrowLength / Math.Max(texture.Width, texture.Height);
+            spriteBatch.Draw(
+                texture,
+                origin + direction * distance,
+                null,
+                lineColor,
+                rotation,
+                new Vector2(texture.Width / 2f, texture.Height / 2f),
+                scale,
+                SpriteEffects.None,
+                0f);
+        }
+    }
+
+    private bool IsShotValid(WizardSprite wizardSprite, Vector2 target, AttackStruct attack)
+    {
+        if (attack.Range < 0d)
+            return false;
+
+        Vector2 tileSize = _tilemap.DisplayTileSize;
+        Vector2 delta = target - wizardSprite.Center;
+        double distanceInTiles = Math.Sqrt(
+            Math.Pow(delta.X / tileSize.X, 2d)
+            + Math.Pow(delta.Y / tileSize.Y, 2d));
+
+        return delta.LengthSquared() > 0f
+            && distanceInTiles <= attack.Range
+            && _tilemap.HasClearPath(wizardSprite.Center, target, 16f);
+    }
+
+    private void DrawPixelLine(
+        SpriteBatch spriteBatch,
+        Vector2 start,
+        Vector2 end,
+        Color color,
+        float thickness)
+    {
+        Vector2 delta = end - start;
+        float length = delta.Length();
+        if (length <= 0f)
+            return;
+
+        float rotation = MathF.Atan2(delta.Y, delta.X);
+        spriteBatch.Draw(
+            _movementHighlightPixel,
+            start,
+            null,
+            color,
+            rotation,
+            new Vector2(0f, 0.5f),
+            new Vector2(length, thickness),
+            SpriteEffects.None,
+            0f);
+    }
+
+    private void EndTurn()
+    {
+        ClearSelectedAttack();
+        CancelMovement();
+        _attackDescriptionMenu.Close();
+        _entityDescription?.Close();
+
+        foreach (Entity entity in _entities)
+        {
+            if (entity is not PlayerChar character)
+                continue;
+
+            character.ActionPointsCurrent = character.ActionPointsTotal;
+            character.CurrentSpeed = character.MaxSpeed;
+        }
+
+        HasUnsavedChanges = true;
+        _latestAttackLog = "Turn ended. Action points and movement refreshed.";
+    }
+
+    public GameSaveData CaptureSaveData()
+    {
+        var playerState = new PlayerSaveData
+        {
+            CurrentSpeed = _playerCharacter.CurrentSpeed,
+            MaxSpeed = _playerCharacter.MaxSpeed,
+            ActionPointsCurrent = _playerCharacter.ActionPointsCurrent,
+            ActionPointsTotal = _playerCharacter.ActionPointsTotal
+        };
+        CopyEntityState(Player, playerState);
+
+        var saveData = new GameSaveData
+        {
+            Version = GameSaveStore.CurrentVersion,
+            MapFilename = _mapFilename,
+            Player = playerState
+        };
+
+        foreach (Entity enemy in _mobs)
+            saveData.Enemies.Add(CaptureEntityState(enemy));
+
+        return saveData;
+    }
+
+    public void MarkSaved()
+    {
+        HasUnsavedChanges = false;
+    }
+
+    private void RestoreGameSave(GameSaveData saveData)
+    {
+        if (saveData.Enemies.Count != _mobs.Count)
+            throw new InvalidDataException("The save does not match the current map's enemy list.");
+        if (saveData.MapFilename != _mapFilename)
+            throw new InvalidDataException("The save belongs to a different map.");
+
+        PlayerSaveData playerState = saveData.Player;
+        if (!double.IsFinite(playerState.CurrentSpeed)
+            || !double.IsFinite(playerState.MaxSpeed)
+            || playerState.CurrentSpeed < 0d
+            || playerState.MaxSpeed < playerState.CurrentSpeed
+            || playerState.ActionPointsTotal < 0
+            || playerState.ActionPointsCurrent < 0
+            || playerState.ActionPointsCurrent > playerState.ActionPointsTotal)
+        {
+            throw new InvalidDataException("The save contains invalid player resources.");
+        }
+
+        RestoreEntityState(Player, playerState);
+        _playerCharacter.CurrentSpeed = playerState.CurrentSpeed;
+        _playerCharacter.MaxSpeed = playerState.MaxSpeed;
+        _playerCharacter.ActionPointsCurrent = playerState.ActionPointsCurrent;
+        _playerCharacter.ActionPointsTotal = playerState.ActionPointsTotal;
+
+        for (int i = 0; i < _mobs.Count; i++)
+            RestoreEntityState(_mobs[i], saveData.Enemies[i]);
+
+        HasUnsavedChanges = false;
+    }
+
+    private EntitySaveData CaptureEntityState(Entity entity)
+    {
+        var state = new EntitySaveData();
+        CopyEntityState(entity, state);
+        return state;
+    }
+
+    private static void CopyEntityState(Entity entity, EntitySaveData state)
+    {
+        state.X = entity.Sprite.Position.X;
+        state.Y = entity.Sprite.Position.Y;
+        state.HP = entity.HP;
+        state.MaxHP = entity.MaxHP;
+        state.AC = entity.AC;
+        state.Normal = entity.Normal;
+        state.Magical = entity.Magical;
+        state.True = entity.True;
+        state.Bludgeoning = entity.Bludgeoning;
+        state.Piercing = entity.Piercing;
+        state.Slashing = entity.Slashing;
+        state.Heat = entity.Heat;
+        state.Cold = entity.Cold;
+        state.Energy = entity.Energy;
+        state.Necrotic = entity.Necrotic;
+        state.Psychic = entity.Psychic;
+        state.PhysicalPercent = entity.PhysicalPercent;
+        state.MagicalPercent = entity.MagicalPercent;
+        state.BludgeoningPercent = entity.BludgeoningPercent;
+        state.PiercingPercent = entity.PiercingPercent;
+        state.SlashingPercent = entity.SlashingPercent;
+        state.HeatPercent = entity.HeatPercent;
+        state.ColdPercent = entity.ColdPercent;
+        state.EnergyPercent = entity.EnergyPercent;
+        state.NecroticPercent = entity.NecroticPercent;
+        state.PsychicPercent = entity.PsychicPercent;
+    }
+
+    private void RestoreEntityState(Entity entity, EntitySaveData state)
+    {
+        if (!float.IsFinite(state.X) || !float.IsFinite(state.Y)
+            || !_tilemap.TryGetTileCoordinates(new Vector2(state.X, state.Y), out Point tile)
+            || !_tilemap.IsPassable(tile))
+        {
+            throw new InvalidDataException("The save contains an invalid entity position.");
+        }
+
+        entity.Sprite.Position = new Vector2(state.X, state.Y);
+        entity.RestoreVitals(state.MaxHP, state.HP);
+        entity.AC = state.AC;
+        entity.Normal = state.Normal;
+        entity.Magical = state.Magical;
+        entity.True = state.True;
+        entity.Bludgeoning = state.Bludgeoning;
+        entity.Piercing = state.Piercing;
+        entity.Slashing = state.Slashing;
+        entity.Heat = state.Heat;
+        entity.Cold = state.Cold;
+        entity.Energy = state.Energy;
+        entity.Necrotic = state.Necrotic;
+        entity.Psychic = state.Psychic;
+        entity.PhysicalPercent = state.PhysicalPercent;
+        entity.MagicalPercent = state.MagicalPercent;
+        entity.BludgeoningPercent = state.BludgeoningPercent;
+        entity.PiercingPercent = state.PiercingPercent;
+        entity.SlashingPercent = state.SlashingPercent;
+        entity.HeatPercent = state.HeatPercent;
+        entity.ColdPercent = state.ColdPercent;
+        entity.EnergyPercent = state.EnergyPercent;
+        entity.NecroticPercent = state.NecroticPercent;
+        entity.PsychicPercent = state.PsychicPercent;
+    }
+
+    private void SelectAttack(int attackIndex)
+    {
+        ClearSelectedAttack();
+        AttackStruct attack = _playerCharacter.Attacks[attackIndex];
+        if (attack.ActionPoints < 0)
+            throw new InvalidDataException($"Attack '{attack.name}' has a negative action point cost.");
+
+        _attackDescriptionMenu.Close();
+        if (attack.ActionPoints > _playerCharacter.ActionPointsCurrent)
+        {
+            _latestAttackLog = $"Not enough action points to use {attack.name}.";
+            return;
+        }
+
+        _selectedAttack = attack;
+        _selectedAttackIndex = attackIndex;
+    }
+
+    private void ClearSelectedAttack()
+    {
+        _selectedAttack = null;
+        _selectedAttackIndex = null;
     }
 }
