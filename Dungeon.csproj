@@ -14,6 +14,9 @@
     <None Remove="Icon.ico" />
     <None Remove="Icon.bmp" />
     <Compile Remove="tests\**\*.cs" />
+    <None Update="Content\DemoDungeon.tmj"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Icon.ico">

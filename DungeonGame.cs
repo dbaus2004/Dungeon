@@ -6,6 +6,7 @@ using Dungeon.Collisions;
 using Dungeon.Input;
 using Dungeon.Persistence;
 using System;
+using System.IO;
 
 namespace Dungeon;
 
@@ -25,7 +26,7 @@ public class DungeonGame : Game
         _graphics.PreferredBackBufferHeight = displayMode.Height;
         _graphics.IsFullScreen = true;
 
-        Content.RootDirectory = "Content";
+        Content.RootDirectory = Path.Combine(AppContext.BaseDirectory, "Content");
         IsMouseVisible = true;
 
         _inputState = new InputState(this);

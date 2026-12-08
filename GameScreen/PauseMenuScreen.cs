@@ -15,7 +15,8 @@ public sealed class PauseMenuScreen : GameScreen
         Root,
         SaveSlots,
         LoadSlots,
-        UnsavedPrompt
+        UnsavedPrompt,
+        DeleteConfirmation
     }
 
     private enum PendingAction
@@ -45,6 +46,8 @@ public sealed class PauseMenuScreen : GameScreen
     private Texture2D _pixel;
     private MenuState _state;
     private MenuState _slotReturnState = MenuState.Root;
+    private MenuState _deleteReturnState;
+    private int? _deleteSlot;
     private PendingAction _pendingAction;
     private string _message;
 
@@ -89,6 +92,14 @@ public sealed class PauseMenuScreen : GameScreen
 
     public override bool HandleCancel()
     {
+        if (_state == MenuState.DeleteConfirmation)
+        {
+            _state = _deleteReturnState;
+            _deleteSlot = null;
+            _message = null;
+            return true;
+        }
+
         if (_state == MenuState.Root)
         {
             _resume();
@@ -127,6 +138,9 @@ public sealed class PauseMenuScreen : GameScreen
                 break;
             case MenuState.UnsavedPrompt:
                 HandlePromptClick(mouse);
+                break;
+            case MenuState.DeleteConfirmation:
+                HandleDeleteConfirmationClick(mouse);
                 break;
         }
     }
@@ -194,7 +208,13 @@ public sealed class PauseMenuScreen : GameScreen
     {
         for (int slot = 1; slot <= GameSaveStore.SlotCount; slot++)
         {
-            if (!GetButtonBounds(slot - 1, GameSaveStore.SlotCount + 1).Contains(mouse))
+            if (GetDeleteButtonBounds(slot - 1, GameSaveStore.SlotCount + 1).Contains(mouse))
+            {
+                BeginDelete(slot);
+                return;
+            }
+
+            if (!GetSlotButtonBounds(slot - 1, GameSaveStore.SlotCount + 1).Contains(mouse))
                 continue;
 
             try
@@ -222,7 +242,13 @@ public sealed class PauseMenuScreen : GameScreen
     {
         for (int slot = 1; slot <= GameSaveStore.SlotCount; slot++)
         {
-            if (!GetButtonBounds(slot - 1, GameSaveStore.SlotCount + 1).Contains(mouse))
+            if (GetDeleteButtonBounds(slot - 1, GameSaveStore.SlotCount + 1).Contains(mouse))
+            {
+                BeginDelete(slot);
+                return;
+            }
+
+            if (!GetSlotButtonBounds(slot - 1, GameSaveStore.SlotCount + 1).Contains(mouse))
                 continue;
             if (!_saveStore.HasSave(slot))
                 return;
@@ -242,6 +268,44 @@ public sealed class PauseMenuScreen : GameScreen
         if (GetButtonBounds(GameSaveStore.SlotCount, GameSaveStore.SlotCount + 1).Contains(mouse))
         {
             _state = _slotReturnState;
+            _message = null;
+        }
+    }
+
+    private void BeginDelete(int slot)
+    {
+        if (!_saveStore.HasSave(slot))
+            return;
+
+        _deleteSlot = slot;
+        _deleteReturnState = _state;
+        _state = MenuState.DeleteConfirmation;
+        _message = null;
+    }
+
+    private void HandleDeleteConfirmationClick(Point mouse)
+    {
+        if (GetButtonBounds(0, 2).Contains(mouse))
+        {
+            try
+            {
+                _saveStore.Delete(_deleteSlot.Value);
+                _state = _deleteReturnState;
+                _deleteSlot = null;
+                _message = null;
+            }
+            catch (Exception exception) when (IsStorageException(exception))
+            {
+                _message = exception.Message;
+            }
+
+            return;
+        }
+
+        if (GetButtonBounds(1, 2).Contains(mouse))
+        {
+            _state = _deleteReturnState;
+            _deleteSlot = null;
             _message = null;
         }
     }
@@ -349,11 +413,23 @@ public sealed class PauseMenuScreen : GameScreen
         {
             DrawSlots(spriteBatch, false);
         }
-        else
+        else if (_state == MenuState.UnsavedPrompt)
         {
             DrawButton(spriteBatch, GetButtonBounds(0, 3), "Save, then continue", true);
             DrawButton(spriteBatch, GetButtonBounds(1, 3), "Discard changes", true);
             DrawButton(spriteBatch, GetButtonBounds(2, 3), "Cancel", true);
+        }
+        else
+        {
+            DrawCenteredText(
+                spriteBatch,
+                "This save will be permanently deleted.",
+                viewport.Width / 2f,
+                viewport.Height * 0.4f,
+                Color.White,
+                1f);
+            DrawButton(spriteBatch, GetButtonBounds(0, 2), "Delete Save", true);
+            DrawButton(spriteBatch, GetButtonBounds(1, 2), "Cancel", true);
         }
 
         if (!string.IsNullOrEmpty(_message))
@@ -366,6 +442,7 @@ public sealed class PauseMenuScreen : GameScreen
             MenuState.Root => "Paused",
             MenuState.SaveSlots => "Save Game - Choose a Slot",
             MenuState.LoadSlots => "Load Game - Choose a Slot",
+            MenuState.DeleteConfirmation => $"Delete save in Slot {_deleteSlot}?",
             _ => _pendingAction is PendingAction.ExitToMenu or PendingAction.ExitGame
                 ? "Save changes before exiting?"
                 : "Save changes before loading?"
@@ -380,7 +457,12 @@ public sealed class PauseMenuScreen : GameScreen
             string label = hasSave ? $"Slot {slot} - Saved" : $"Slot {slot} - Empty";
             DrawButton(
                 spriteBatch,
-                GetButtonBounds(slot - 1, GameSaveStore.SlotCount + 1),
+                GetDeleteButtonBounds(slot - 1, GameSaveStore.SlotCount + 1),
+                "Delete",
+                hasSave);
+            DrawButton(
+                spriteBatch,
+                GetSlotButtonBounds(slot - 1, GameSaveStore.SlotCount + 1),
                 label,
                 enabled);
         }
@@ -403,6 +485,25 @@ public sealed class PauseMenuScreen : GameScreen
             top + index * (ButtonHeight + ButtonSpacing),
             width,
             ButtonHeight);
+    }
+
+    private Rectangle GetDeleteButtonBounds(int index, int count)
+    {
+        Rectangle row = GetButtonBounds(index, count);
+        int width = Math.Min(84, row.Width / 3);
+        return new Rectangle(row.X, row.Y, width, row.Height);
+    }
+
+    private Rectangle GetSlotButtonBounds(int index, int count)
+    {
+        Rectangle row = GetButtonBounds(index, count);
+        int deleteWidth = Math.Min(84, row.Width / 3);
+        const int gap = 8;
+        return new Rectangle(
+            row.X + deleteWidth + gap,
+            row.Y,
+            row.Width - deleteWidth - gap,
+            row.Height);
     }
 
     private void DrawButton(SpriteBatch spriteBatch, Rectangle bounds, string label, bool enabled)

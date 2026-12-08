@@ -27,6 +27,13 @@ public sealed class GameSaveStore
 
     public bool HasSave(int slot) => File.Exists(GetSlotPath(slot));
 
+    public void Delete(int slot)
+    {
+        string path = GetSlotPath(slot);
+        if (File.Exists(path))
+            File.Delete(path);
+    }
+
     public void Save(int slot, GameSaveData saveData)
     {
         ArgumentNullException.ThrowIfNull(saveData);
