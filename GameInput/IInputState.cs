@@ -10,6 +10,7 @@ public interface IInputState
     bool IsNewMiddleMouseButtonPress();
     bool IsRightMouseButtonPressed();
     bool IsNewRightMouseButtonPress();
+    int ScrollWheelDelta { get; }
     bool IsKeyPressed(Keys key);
     bool IsNewKeyPress(Keys key);
     bool IsButtonPressed(Buttons button, PlayerIndex? controllingPlayer, out PlayerIndex playerIndex);

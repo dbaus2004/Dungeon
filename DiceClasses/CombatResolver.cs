@@ -11,7 +11,9 @@ public sealed class CombatResult
     public bool IsHit => AttackRoll.IsHit;
 
     public string Log =>
-        Damage is null ? AttackRoll.Log : $"{AttackRoll.Log}{Environment.NewLine}{Damage.Log}";
+        Damage is null
+            ? AttackRoll.Log
+            : $"{AttackRoll.Log}{Environment.NewLine}{Environment.NewLine}{Damage.Log}";
 
     internal CombatResult(AttackRoll attackRoll, AttackDamage damage)
     {
@@ -71,7 +73,8 @@ public sealed class CombatResolver
             target.AC,
             attack.ToHitModifiers,
             attack.ToCritModifiers,
-            diceRoller: _diceRoller
+            diceRoller: _diceRoller,
+            attackName: attack.name
         );
 
         if (!attackRoll.IsHit)

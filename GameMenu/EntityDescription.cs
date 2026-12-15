@@ -10,6 +10,8 @@ namespace Dungeon.Menu;
 
 public sealed class EntityDescription : Menu, IDisposable
 {
+    private const float MaximumHeightFraction = 0.65f;
+
     private readonly record struct DescriptionLine(
         string Text,
         Color Color,
@@ -19,6 +21,10 @@ public sealed class EntityDescription : Menu, IDisposable
     private readonly Texture2D _pixel;
 
     public Rectangle Bounds => GetPanelBounds();
+
+    internal static int GetMaximumPanelBottom(int viewportHeight) =>
+        (int)MenuPanelRenderer.Padding
+            + (int)Math.Ceiling(viewportHeight * MaximumHeightFraction);
 
     public bool IsCloseButton(Point point) =>
         IsOpen && MenuPanelRenderer.IsCloseButton(GetPanelBounds(), point);
@@ -116,7 +122,7 @@ public sealed class EntityDescription : Menu, IDisposable
             1f,
             Math.Min(480f, viewport.Width - MenuPanelRenderer.Padding * 2f));
         float height = Math.Min(
-            viewport.Height * 0.65f,
+            viewport.Height * MaximumHeightFraction,
             BuildLines(width - MenuPanelRenderer.Padding * 2f).Count
                 * (Font.LineSpacing + 5f)
                 + MenuPanelRenderer.Padding * 2f);

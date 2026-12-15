@@ -27,6 +27,9 @@ public class InputState : GameComponent, IInputState
     /// </summary>
     public readonly bool[] GamePadWasConnected;
     public Point MousePosition => _currentMouseState.Position;
+    public int ScrollWheelDelta =>
+        _currentMouseState.ScrollWheelValue - _priorMouseState.ScrollWheelValue;
+
     public bool IsLeftMouseButtonPressed()
     {
         return _currentMouseState.LeftButton == ButtonState.Pressed;

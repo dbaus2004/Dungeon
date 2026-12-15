@@ -6,6 +6,8 @@ namespace Dungeon.DiceClasses;
 
 public sealed class AttackRoll
 {
+    private readonly string _attackName;
+
     public string Source { get; }
     public string Target { get; }
     public int D10One { get; }
@@ -29,7 +31,8 @@ public sealed class AttackRoll
         (int Modifier, string Source)[] toHitModifiers,
         (int Modifier, string Source)[] toCritModifiers = null,
         (int Modifier, string Source)[] toCritMissModifiers = null,
-        IDiceRoller diceRoller = null
+        IDiceRoller diceRoller = null,
+        string attackName = null
     )
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -39,6 +42,7 @@ public sealed class AttackRoll
         diceRoller ??= Dice.DefaultRoller;
         Source = source;
         Target = target;
+        _attackName = attackName;
         AC = ac;
         ToHitModifiers = (ValueTuple<int, string>[])toHitModifiers.Clone();
         ToCritModifiers = toCritModifiers is null
@@ -79,37 +83,45 @@ public sealed class AttackRoll
     private string CreateLog(int naturalRoll)
     {
         var log = new StringBuilder();
-        log.Append(Source);
-        log.Append(IsHit ? " hit " : " missed ");
-        log.Append(Target);
-        log.Append(" with a roll of ");
-        log.Append(naturalRoll + ToHitModifierTotal);
-        log.Append(" (");
-        log.Append(D10One);
-        log.Append(" + ");
-        log.Append(D10Two);
-        log.Append(") vs AC ");
-        log.Append(AC);
-
-        if (IsCrit)
-            log.Append(" (Critical!)");
-        else if (IsCritFail)
-            log.Append(" (Critical Miss!)");
-
-        foreach ((int modifier, string name) in ToHitModifiers)
+        string outcome = IsCrit
+            ? "CRITICAL HIT"
+            : IsCritFail
+                ? "CRITICAL MISS"
+                : IsHit ? "HIT" : "MISS";
+        log.Append(Source)
+            .Append(string.IsNullOrWhiteSpace(_attackName) ? string.Empty : $" uses {_attackName}")
+            .Append(" vs ")
+            .Append(Target)
+            .Append(": ")
+            .AppendLine(outcome);
+        log.Append("Dice roll: ")
+            .Append(D10One)
+            .Append(" + ")
+            .Append(D10Two)
+            .Append(" = ")
+            .Append(naturalRoll)
+            .AppendLine();
+        log.Append("Attack total: ")
+            .Append(naturalRoll);
+        if (ToHitModifierTotal != 0)
         {
-            log.AppendLine();
-            log.Append("+ ");
-            log.Append(modifier);
-            log.Append(" (");
-            log.Append(name);
-            log.Append(')');
+            log.Append(' ')
+                .Append(FormatModifier(ToHitModifierTotal))
+                .Append(" = ")
+                .Append(naturalRoll + ToHitModifierTotal);
         }
+        log.Append(" vs AC ").Append(AC);
 
+        AppendModifiers(log, "Hit modifiers", ToHitModifiers);
         AppendModifiers(log, "Critical modifiers", ToCritModifiers);
         AppendModifiers(log, "Critical miss modifiers", ToCritMissModifiers);
         return log.ToString();
     }
+
+    private static string FormatModifier(int modifier) =>
+        modifier >= 0
+            ? $"+ {modifier}"
+            : $"- {Math.Abs((long)modifier)}";
 
     private static void AppendModifiers(
         StringBuilder log,
@@ -125,11 +137,12 @@ public sealed class AttackRoll
         log.Append(':');
         foreach ((int modifier, string source) in modifiers)
         {
-            log.Append(" + ");
-            log.Append(modifier);
-            log.Append(" (");
-            log.Append(source);
-            log.Append(')');
+            log.AppendLine()
+                .Append("- ")
+                .Append(FormatModifier(modifier))
+                .Append(" (")
+                .Append(source)
+                .Append(')');
         }
     }
 }

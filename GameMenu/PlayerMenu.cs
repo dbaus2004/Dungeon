@@ -13,6 +13,7 @@ public sealed class PlayerMenu : IDisposable
     private const float Margin = 12f;
     private const float Gap = 8f;
     private const float PreferredButtonSize = 64f;
+    private const float ShortcutLabelGap = 2f;
     private const float EndTurnButtonWidth = 160f;
     private const float EndTurnButtonHeight = 44f;
 
@@ -51,12 +52,14 @@ public sealed class PlayerMenu : IDisposable
 
     public bool IsEndTurnButton(Point point) => GetEndTurnBounds().Contains(point);
 
+    public bool IsMoveButton(Point point) => GetActionBounds(0).Contains(point);
+
     public bool TryGetAttackIndex(Point point, out int attackIndex)
     {
         AttackStruct[] attacks = _playerCharacter.Attacks ?? Array.Empty<AttackStruct>();
         for (int i = 0; i < attacks.Length; i++)
         {
-            if (GetAttackBounds(i, attacks.Length).Contains(point))
+            if (GetActionBounds(i + 1).Contains(point))
             {
                 attackIndex = i;
                 return true;
@@ -108,25 +111,43 @@ public sealed class PlayerMenu : IDisposable
             Color.White);
 
         AttackStruct[] attacks = _playerCharacter.Attacks ?? Array.Empty<AttackStruct>();
-        for (int i = 0; i < attacks.Length; i++)
+        for (int actionIndex = 0; actionIndex < GetActionCount(); actionIndex++)
         {
-            Rectangle bounds = GetAttackBounds(i, attacks.Length);
-            AttackStruct attack = attacks[i];
-            bool canAfford = attack.ActionPoints <= _playerCharacter.ActionPointsCurrent
-                && attack.ActionPoints >= 0;
+            bool isMoveButton = actionIndex == 0;
+            int attackIndex = actionIndex - 1;
+            Rectangle bounds = GetActionBounds(actionIndex);
+            AttackStruct attack = isMoveButton ? default : attacks[attackIndex];
+            bool canAfford = isMoveButton
+                || (attack.ActionPoints <= _playerCharacter.ActionPointsCurrent
+                    && attack.ActionPoints >= 0);
+            bool isSelected = isMoveButton
+                ? movementMode
+                : selectedAttackIndex == attackIndex;
+            string label = isMoveButton ? "Move" : attack.name ?? "Attack";
+            string shortcut = isMoveButton ? "C" : GetAttackShortcut(attackIndex);
             Color tint = canAfford ? Color.White : Color.Gray;
 
             _spriteBatch.Draw(_noTexture, bounds, tint);
-            if (selectedAttackIndex == i)
+            if (isSelected)
                 _spriteBatch.Draw(_pixel, bounds, Color.LimeGreen * 0.3f);
 
-            DrawBorder(bounds, selectedAttackIndex == i ? Color.LimeGreen : Color.LightGray);
-            DrawButtonLabel(attack.name ?? "Attack", bounds, canAfford);
+            DrawBorder(bounds, isSelected ? Color.LimeGreen : Color.LightGray);
+            DrawButtonLabel(label, bounds, canAfford, hasFooter: !isMoveButton);
+            if (!isMoveButton)
+            {
+                DrawText(
+                    $"AP {attack.ActionPoints}",
+                    bounds.X + 2f,
+                    bounds.Bottom - _font.LineSpacing - 3f,
+                    canAfford ? Color.White : Color.Red);
+            }
+
+            float shortcutWidth = _font.MeasureString(shortcut).X;
             DrawText(
-                $"AP {attack.ActionPoints}",
-                bounds.X + 2f,
-                bounds.Bottom - _font.LineSpacing - 3f,
-                canAfford ? Color.White : Color.Red);
+                shortcut,
+                bounds.Center.X - shortcutWidth / 2f,
+                bounds.Bottom + ShortcutLabelGap,
+                Color.White);
         }
 
         Rectangle endTurnBounds = GetEndTurnBounds();
@@ -170,34 +191,63 @@ public sealed class PlayerMenu : IDisposable
     private Rectangle GetMenuBounds()
     {
         Viewport viewport = _graphicsDevice.Viewport;
-        int attackCount = _playerCharacter.Attacks?.Length ?? 0;
-        int statsWidth = Math.Min(260, Math.Max(170, viewport.Width / 4));
-        int availableWidth = GetAttackAreaWidth(viewport.Width, statsWidth);
-        int columns = Math.Max(1, (int)((availableWidth + Gap) / (PreferredButtonSize + Gap)));
-        int rows = Math.Max(1, (int)Math.Ceiling(attackCount / (double)columns));
+        int rows = GetActionRows(viewport.Width);
         int maxHeight = Math.Max(1, viewport.Height / 2);
-        int height = Math.Min(maxHeight, Math.Max(132, (int)(rows * (PreferredButtonSize + Gap) + Margin * 2f)));
+        int rowHeight = (int)(PreferredButtonSize + _font.LineSpacing + ShortcutLabelGap + Gap);
+        int height = Math.Min(
+            maxHeight,
+            Math.Max(132, (int)(rows * rowHeight + Margin * 2f)));
         return new Rectangle(0, viewport.Height - height, viewport.Width, height);
     }
 
-    private Rectangle GetAttackBounds(int attackIndex, int attackCount)
+    private Rectangle GetActionBounds(int actionIndex)
     {
         Viewport viewport = _graphicsDevice.Viewport;
         Rectangle menuBounds = GetMenuBounds();
-        int statsWidth = Math.Min(260, Math.Max(170, viewport.Width / 4));
-        int availableWidth = GetAttackAreaWidth(viewport.Width, statsWidth);
-        int columns = Math.Max(1, (int)((availableWidth + Gap) / (PreferredButtonSize + Gap)));
-        int rows = Math.Max(1, (int)Math.Ceiling(attackCount / (double)columns));
+        int statsWidth = GetStatsWidth(viewport.Width);
+        int columns = GetActionColumns(viewport.Width);
+        int rows = GetActionRows(viewport.Width);
         float buttonSize = Math.Min(
             PreferredButtonSize,
-            Math.Max(24f, (menuBounds.Height - Margin * 2f - (rows - 1) * Gap) / rows));
+            Math.Max(
+                24f,
+                (menuBounds.Height - Margin * 2f - rows * Gap) / rows
+                    - _font.LineSpacing
+                    - ShortcutLabelGap));
 
-        int column = attackIndex % columns;
-        int row = attackIndex / columns;
+        int column = actionIndex % columns;
+        int row = actionIndex / columns;
         int x = statsWidth + (int)(Margin * 2f) + (int)(column * (buttonSize + Gap));
-        int y = menuBounds.Top + (int)Margin + (int)(row * (buttonSize + Gap));
+        float rowHeight = buttonSize + _font.LineSpacing + ShortcutLabelGap + Gap;
+        int y = menuBounds.Top + (int)Margin + (int)(row * rowHeight);
         return new Rectangle(x, y, (int)buttonSize, (int)buttonSize);
     }
+
+    private int GetActionCount() => (_playerCharacter.Attacks?.Length ?? 0) + 1;
+
+    private int GetActionColumns(int viewportWidth)
+    {
+        int availableWidth = GetAttackAreaWidth(
+            viewportWidth,
+            GetStatsWidth(viewportWidth));
+        return Math.Max(1, (int)((availableWidth + Gap) / (PreferredButtonSize + Gap)));
+    }
+
+    private int GetActionRows(int viewportWidth) =>
+        Math.Max(
+            1,
+            (int)Math.Ceiling(GetActionCount() / (double)GetActionColumns(viewportWidth)));
+
+    private int GetStatsWidth(int viewportWidth) =>
+        Math.Min(260, Math.Max(170, viewportWidth / 4));
+
+    private static string GetAttackShortcut(int attackIndex) =>
+        attackIndex switch
+        {
+            0 => "1",
+            1 => "2",
+            _ => string.Empty
+        };
 
     private Rectangle GetEndTurnBounds()
     {
@@ -221,7 +271,11 @@ public sealed class PlayerMenu : IDisposable
                 - (int)EndTurnButtonWidth
                 - (int)Gap);
 
-    private void DrawButtonLabel(string text, Rectangle bounds, bool canAfford)
+    private void DrawButtonLabel(
+        string text,
+        Rectangle bounds,
+        bool canAfford,
+        bool hasFooter)
     {
         string[] words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var lines = new List<string>();
@@ -246,14 +300,17 @@ public sealed class PlayerMenu : IDisposable
             lines.Add(line);
 
         float lineHeight = _font.LineSpacing;
-        int maxLines = Math.Max(1, (int)((bounds.Height - lineHeight - 8f) / lineHeight));
+        float footerHeight = hasFooter ? lineHeight : 0f;
+        int maxLines = Math.Max(
+            1,
+            (int)((bounds.Height - footerHeight - 8f) / lineHeight));
         if (lines.Count > maxLines)
         {
             lines.RemoveRange(maxLines, lines.Count - maxLines);
             lines[lines.Count - 1] += "...";
         }
 
-        float availableLabelHeight = bounds.Height - lineHeight - 8f;
+        float availableLabelHeight = bounds.Height - footerHeight - 8f;
         float totalHeight = Math.Min(lines.Count * lineHeight, availableLabelHeight);
         float y = bounds.Y + (availableLabelHeight - totalHeight) / 2f + 4f;
         Color color = canAfford ? Color.White : Color.LightGray;

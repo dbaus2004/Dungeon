@@ -47,14 +47,12 @@ public class DemoScreen : GameScreen
     private PlayerChar _playerCharacter;
     private AttackStruct? _selectedAttack;
     private int? _selectedAttackIndex;
-    private string _latestAttackLog = "Choose an attack from the menu below.";
     private SoundEffect _fireballShoot;
     private SoundEffect _fireballHit;
     private SoundEffect _deathSound;
     private Song _backgroundMusic;
     private readonly IInputState _inputState;
     private readonly List<FireballSprite> _fireballs = new List<FireballSprite>();
-    private readonly List<string> _enemyTurnLogs = new();
     private readonly Texture2D[] _aimArrowTextures = new Texture2D[4];
     private ContentManager _content;
     private FireballExplosion _fireballExplosion;
@@ -130,6 +128,7 @@ public class DemoScreen : GameScreen
 
         _attackLogFont = content.Load<SpriteFont>("arial");
         _attackLog = new AttackLog(_spriteBatch, _attackLogFont, _graphicsDevice);
+        _attackLog.AddEntry("Choose an attack from the menu below.");
         _gameOverMenu = new GameOverMenu(_spriteBatch, _attackLogFont, _graphicsDevice);
         _movementHighlightPixel = new Texture2D(_graphicsDevice, 1, 1);
         _movementHighlightPixel.SetData(new[] { Color.White });
@@ -298,7 +297,12 @@ public class DemoScreen : GameScreen
     {
         _gameTime = gameTime;
         Point mousePosition = _inputState.MousePosition;
+        _attackLog?.HandleMouseInput(
+            mousePosition,
+            _inputState.IsLeftMouseButtonPressed(),
+            _inputState.IsNewLeftMouseButtonPress());
         Point? leftClickPosition = UpdateCameraInput(mousePosition);
+        _attackLog?.Scroll(mousePosition, _inputState.ScrollWheelDelta);
         UpdateEnemyCamera(gameTime);
         _aimMousePosition = ScreenToWorld(mousePosition);
         if (_gameOverMenu.IsOpen)
@@ -316,6 +320,10 @@ public class DemoScreen : GameScreen
             return;
         }
 
+        if (leftClickPosition.HasValue
+            && (_attackLog?.Contains(leftClickPosition.Value) ?? false))
+            leftClickPosition = null;
+
         if (_enemyTurnActive)
         {
             UpdateFireballs(gameTime);
@@ -326,6 +334,33 @@ public class DemoScreen : GameScreen
         if (_inputState.IsNewKeyPress(Keys.Space))
         {
             EndTurn();
+            return;
+        }
+
+        if (_inputState.IsNewKeyPress(Keys.C))
+        {
+            if (Player.IsAlive)
+            {
+                if (_movementMode)
+                    CancelMovement();
+                else
+                    StartMovement();
+            }
+
+            return;
+        }
+
+        if (_inputState.IsNewKeyPress(Keys.D1)
+            || _inputState.IsNewKeyPress(Keys.NumPad1))
+        {
+            SelectAttackIfAvailable(0);
+            return;
+        }
+
+        if (_inputState.IsNewKeyPress(Keys.D2)
+            || _inputState.IsNewKeyPress(Keys.NumPad2))
+        {
+            SelectAttackIfAvailable(1);
             return;
         }
 
@@ -434,6 +469,13 @@ public class DemoScreen : GameScreen
                 {
                     EndTurn();
                 }
+                else if (_playerMenu.IsMoveButton(mouse))
+                {
+                    if (_movementMode)
+                        CancelMovement();
+                    else
+                        StartMovement();
+                }
                 else if (_playerMenu.TryGetAttackIndex(mouse, out int attackIndex))
                 {
                     SelectAttack(attackIndex);
@@ -478,7 +520,7 @@ public class DemoScreen : GameScreen
                 _fireballs.Add(fireball);
                 _fireballShoot.Play();
                 _playerCharacter.ActionPointsCurrent -= attack.ActionPoints;
-                _latestAttackLog = $"{attack.name} launched.";
+                string attackLog = $"{attack.name} launched.";
                 HasUnsavedChanges = true;
 
                 foreach (Entity mob in _mobs)
@@ -491,7 +533,7 @@ public class DemoScreen : GameScreen
                         mob,
                         attack
                     );
-                    _latestAttackLog = result.Log;
+                    attackLog = result.Log;
 
                     if (!mob.IsAlive)
                         _deathSound.Play();
@@ -500,11 +542,12 @@ public class DemoScreen : GameScreen
                     break;
                 }
 
+                RecordCombatLog(attackLog);
                 CheckForGameOver();
             }
             else
             {
-                _latestAttackLog = "The shot is out of range or blocked by impassable tiles.";
+                RecordCombatLog("The shot is out of range or blocked by impassable tiles.");
             }
         }
         UpdateFireballs(gameTime);
@@ -529,10 +572,12 @@ public class DemoScreen : GameScreen
 
     public override void DrawOverlay(SpriteBatch spriteBatch)
     {
-        int topInset = _entityDescription?.IsOpen == true
-            ? _entityDescription.Bounds.Bottom
-            : 0;
-        _attackLog.Draw(_latestAttackLog, _playerMenu?.Height ?? 0, topInset);
+        int topInset = EntityDescription.GetMaximumPanelBottom(
+            _graphicsDevice.Viewport.Height);
+        if (_entityDescription?.IsOpen == true)
+            topInset = Math.Max(topInset, _entityDescription.Bounds.Bottom);
+
+        _attackLog.Draw(_playerMenu?.Height ?? 0, topInset);
 
         _entityDescription?.Draw(_gameTime);
         _playerMenu?.Draw(
@@ -706,6 +751,7 @@ public class DemoScreen : GameScreen
     private bool CanStartCameraDrag(Point mousePosition) =>
         _gameOverMenu?.IsOpen != true
         && !_enemyTurnActive
+        && !(_attackLog?.Contains(mousePosition) ?? false)
         && !(_playerMenu?.Contains(mousePosition) ?? false)
         && !(_attackDescriptionMenu?.IsOpen == true
             && _attackDescriptionMenu.Bounds.Contains(mousePosition))
@@ -735,7 +781,6 @@ public class DemoScreen : GameScreen
         foreach (KeyValuePair<Point, double> tile in reachableTiles.Distances)
             _reachableMovementTiles.Add(tile.Key, tile.Value);
 
-        _latestAttackLog = "Choose a highlighted tile to move to, or right-click to cancel.";
     }
 
     private bool IsMovementTileAccessible(Point tile)
@@ -764,7 +809,7 @@ public class DemoScreen : GameScreen
         if (!_tilemap.TryGetTileCoordinates(position, out Point destination)
             || !_reachableMovementTiles.TryGetValue(destination, out double movementCost))
         {
-            _latestAttackLog = "That tile is blocked or outside your movement range.";
+            RecordCombatLog("That tile is blocked or outside your movement range.");
             return;
         }
 
@@ -774,7 +819,7 @@ public class DemoScreen : GameScreen
             _playerCharacter.CurrentSpeed - movementCost);
         HasUnsavedChanges = true;
         CancelMovement();
-        _latestAttackLog = $"Moved {movementCost:0.##} tiles.";
+        RecordCombatLog($"Moved {movementCost:0.##} tiles.");
     }
 
     private void CancelMovement()
@@ -906,10 +951,9 @@ public class DemoScreen : GameScreen
         _cameraFollowingEnemyTurn = true;
         _leftMouseDown = false;
         _middleMouseDown = false;
-        _enemyTurnLogs.Clear();
         _nextEnemyIndex = 0;
         _enemyTurnActive = true;
-        _latestAttackLog = "The evil wizards are taking their turns.";
+        RecordCombatLog("Enemy turn started.");
         StartNextEnemyTurn();
     }
 
@@ -1057,9 +1101,7 @@ public class DemoScreen : GameScreen
         }
 
         HasUnsavedChanges = true;
-        _latestAttackLog = _enemyTurnLogs.Count > 0
-            ? string.Join(Environment.NewLine, _enemyTurnLogs)
-            : "Turn ended. Action points and movement refreshed.";
+        RecordCombatLog("Enemy turn ended. Player movement and action points were refreshed.");
     }
 
     private void AddEnemyTurnLog(string message)
@@ -1067,9 +1109,10 @@ public class DemoScreen : GameScreen
         if (string.IsNullOrWhiteSpace(message))
             return;
 
-        _enemyTurnLogs.Add(message);
-        _latestAttackLog = string.Join(Environment.NewLine, _enemyTurnLogs);
+        RecordCombatLog(message);
     }
+
+    private void RecordCombatLog(string message) => _attackLog?.AddEntry(message);
 
     private void UpdateFireballs(GameTime gameTime)
     {
@@ -1243,6 +1286,7 @@ public class DemoScreen : GameScreen
 
     private void SelectAttack(int attackIndex)
     {
+        CancelMovement();
         ClearSelectedAttack();
         AttackStruct attack = _playerCharacter.Attacks[attackIndex];
         if (attack.ActionPoints < 0)
@@ -1251,12 +1295,18 @@ public class DemoScreen : GameScreen
         _attackDescriptionMenu.Close();
         if (attack.ActionPoints > _playerCharacter.ActionPointsCurrent)
         {
-            _latestAttackLog = $"Not enough action points to use {attack.name}.";
+            RecordCombatLog($"Not enough action points to use {attack.name}.");
             return;
         }
 
         _selectedAttack = attack;
         _selectedAttackIndex = attackIndex;
+    }
+
+    private void SelectAttackIfAvailable(int attackIndex)
+    {
+        if (attackIndex < (_playerCharacter.Attacks?.Length ?? 0))
+            SelectAttack(attackIndex);
     }
 
     private void ClearSelectedAttack()

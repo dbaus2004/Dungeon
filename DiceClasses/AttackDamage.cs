@@ -61,29 +61,38 @@ public sealed class AttackDamage
         else
             DamageTotal = AddSaturating(DamageTotal, adjustedDamage);
 
-        _log.Append(source)
-            .Append(healsTarget ? " healed " : " dealt ")
+        if (_log.Length > 0)
+            _log.AppendLine();
+
+        _log.Append("Damage: ")
+            .Append(source)
+            .Append(healsTarget ? " restored " : " dealt ")
             .Append(adjustedDamage)
-            .Append(' ')
-            .Append(damageType)
-            .Append(' ')
-            .Append(damage)
-            .Append(" damage to ")
+            .Append(healsTarget ? " HP to " : $" {damageType} {damage} damage to ")
             .Append(_target.Name)
             .AppendLine(".");
-        _log.Append("Rolled: ")
-            .Append(roll)
-            .Append(" (")
+        _log.Append("Damage roll: ")
             .Append(diceType)
-            .Append(") + ")
-            .Append(modifier)
+            .Append(' ')
+            .Append(roll)
+            .Append(modifier >= 0 ? " + " : " - ")
+            .Append(Math.Abs((long)modifier))
             .Append(" = ")
             .Append(rolledDamage)
-            .Append("; resistance: ")
+            .AppendLine(".");
+        _log.Append("Resistance: ")
+            .Append(damageType)
+            .Append(' ')
+            .Append(typeResistance)
+            .Append(" (")
             .Append(categoryPercent)
-            .Append("% x ")
+            .Append("%); ")
+            .Append(damage)
+            .Append(' ')
+            .Append(damageResistance)
+            .Append(" (")
             .Append(damagePercent)
-            .AppendLine("%");
+            .AppendLine("%).");
     }
 
     public void Apply()
