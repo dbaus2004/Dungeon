@@ -7,8 +7,6 @@ namespace Dungeon.Menu;
 
 public sealed class AttackDescriptionMenu : IDisposable
 {
-    private const float Padding = 16f;
-
     private readonly SpriteBatch _spriteBatch;
     private readonly SpriteFont _font;
     private readonly GraphicsDevice _graphicsDevice;
@@ -16,6 +14,7 @@ public sealed class AttackDescriptionMenu : IDisposable
     private AttackStruct _attack;
 
     public bool IsOpen { get; private set; }
+    public Rectangle Bounds => GetPanelBounds();
 
     public AttackDescriptionMenu(
         SpriteBatch spriteBatch,
@@ -41,38 +40,52 @@ public sealed class AttackDescriptionMenu : IDisposable
         IsOpen = false;
     }
 
+    public bool IsCloseButton(Point point) =>
+        IsOpen && MenuPanelRenderer.IsCloseButton(GetPanelBounds(), point);
+
     public void Draw(GameTime gameTime)
     {
         if (!IsOpen)
             return;
 
-        Viewport viewport = _graphicsDevice.Viewport;
-        float width = Math.Min(480f, viewport.Width - Padding * 2f);
-        float x = Math.Max(Padding, viewport.Width - width - Padding);
-        float y = Padding;
+        Rectangle bounds = GetPanelBounds();
         float lineHeight = _font.LineSpacing + 5f;
         List<string> lines = BuildLines();
-        float height = Math.Min(
-            viewport.Height * 0.65f,
-            lines.Count * lineHeight + Padding * 2f);
-        var bounds = new Rectangle((int)x, (int)y, (int)width, (int)height);
+        MenuPanelRenderer.DrawPanel(_spriteBatch, _pixel, bounds);
 
-        _spriteBatch.Draw(_pixel, bounds, Color.Black * 0.92f);
-        DrawBorder(bounds, Color.Gold);
-
-        float textY = y + Padding;
+        float textY = bounds.Y + MenuPanelRenderer.Padding;
         foreach (string line in lines)
         {
-            if (textY + lineHeight > y + height - Padding)
+            if (textY + lineHeight > bounds.Bottom - MenuPanelRenderer.Padding)
                 break;
 
             Color color = line.StartsWith("Attack:", StringComparison.Ordinal)
                 ? Color.Gold
                 : Color.White;
-            _spriteBatch.DrawString(_font, line, new Vector2(x + Padding + 1f, textY + 1f), Color.Black);
-            _spriteBatch.DrawString(_font, line, new Vector2(x + Padding, textY), color);
+            MenuPanelRenderer.DrawText(
+                _spriteBatch,
+                _font,
+                line,
+                new Vector2(bounds.X + MenuPanelRenderer.Padding, textY),
+                color);
             textY += lineHeight;
         }
+
+        MenuPanelRenderer.DrawCloseButton(_spriteBatch, _pixel, _font, bounds);
+    }
+
+    private Rectangle GetPanelBounds()
+    {
+        Viewport viewport = _graphicsDevice.Viewport;
+        float width = Math.Max(1f, Math.Min(480f, viewport.Width - MenuPanelRenderer.Padding * 2f));
+        float height = Math.Min(
+            viewport.Height * 0.65f,
+            BuildLines().Count * (_font.LineSpacing + 5f) + MenuPanelRenderer.Padding * 2f);
+        return new Rectangle(
+            (int)MenuPanelRenderer.Padding,
+            (int)MenuPanelRenderer.Padding,
+            (int)width,
+            (int)height);
     }
 
     private List<string> BuildLines()
@@ -116,14 +129,6 @@ public sealed class AttackDescriptionMenu : IDisposable
         foreach ((int modifier, string source) in modifiers)
             values.Add($"{modifier:+#;-#;0} ({source})");
         return string.Join(", ", values);
-    }
-
-    private void DrawBorder(Rectangle bounds, Color color)
-    {
-        _spriteBatch.Draw(_pixel, new Rectangle(bounds.X, bounds.Y, bounds.Width, 2), color);
-        _spriteBatch.Draw(_pixel, new Rectangle(bounds.X, bounds.Bottom - 2, bounds.Width, 2), color);
-        _spriteBatch.Draw(_pixel, new Rectangle(bounds.X, bounds.Y, 2, bounds.Height), color);
-        _spriteBatch.Draw(_pixel, new Rectangle(bounds.Right - 2, bounds.Y, 2, bounds.Height), color);
     }
 
     public void Dispose()

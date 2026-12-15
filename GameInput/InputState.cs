@@ -37,6 +37,17 @@ public class InputState : GameComponent, IInputState
         return _currentMouseState.LeftButton == ButtonState.Pressed &&
                _priorMouseState.LeftButton == ButtonState.Released;
     }
+    public bool IsMiddleMouseButtonPressed()
+    {
+        return _currentMouseState.MiddleButton == ButtonState.Pressed;
+    }
+
+    public bool IsNewMiddleMouseButtonPress()
+    {
+        return _currentMouseState.MiddleButton == ButtonState.Pressed &&
+               _priorMouseState.MiddleButton == ButtonState.Released;
+    }
+
     public bool IsRightMouseButtonPressed()
     {
         return _currentMouseState.RightButton == ButtonState.Pressed;

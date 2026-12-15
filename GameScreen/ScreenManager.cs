@@ -12,6 +12,8 @@ public class ScreenManager
     private readonly Stack<GameScreen> _previousScreens = new Stack<GameScreen>();
     private ContentManager _content;
 
+    public Matrix SceneTransform => _currentScreen?.SceneTransform ?? Matrix.Identity;
+
     public void ChangeScreen(GameScreen newScreen, ContentManager content)
     {
         ArgumentNullException.ThrowIfNull(newScreen);

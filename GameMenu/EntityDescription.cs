@@ -1,5 +1,6 @@
 
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -7,11 +8,62 @@ using Dungeon.Objects;
 
 namespace Dungeon.Menu;
 
-public class EntityDescription : Menu
+public sealed class EntityDescription : Menu, IDisposable
 {
+    private readonly record struct DescriptionLine(
+        string Text,
+        Color Color,
+        AttackStruct? Attack = null);
+
     private readonly Entity _entity;
-    private const float Margin = 20f;
-    private const float Padding = 12f;
+    private readonly Texture2D _pixel;
+
+    public Rectangle Bounds => GetPanelBounds();
+
+    public bool IsCloseButton(Point point) =>
+        IsOpen && MenuPanelRenderer.IsCloseButton(GetPanelBounds(), point);
+
+    public bool TryGetAttackAt(Point point, out AttackStruct attack)
+    {
+        attack = default;
+        if (!IsOpen)
+            return false;
+
+        Rectangle bounds = GetPanelBounds();
+        List<DescriptionLine> lines = BuildLines(
+            bounds.Width - MenuPanelRenderer.Padding * 2f);
+        float lineHeight = Font.LineSpacing + 5f;
+        float x = bounds.X + MenuPanelRenderer.Padding;
+        float y = bounds.Y + MenuPanelRenderer.Padding;
+        float maxTextWidth = bounds.Width - MenuPanelRenderer.Padding * 2f;
+
+        foreach (DescriptionLine line in lines)
+        {
+            if (y + lineHeight > bounds.Bottom - MenuPanelRenderer.Padding)
+                break;
+
+            if (line.Attack.HasValue)
+            {
+                int textWidth = Math.Min(
+                    (int)Math.Ceiling(Font.MeasureString(line.Text).X),
+                    (int)Math.Ceiling(maxTextWidth));
+                var attackBounds = new Rectangle(
+                    (int)x,
+                    (int)y,
+                    Math.Max(1, textWidth),
+                    (int)Math.Ceiling(lineHeight));
+                if (attackBounds.Contains(point))
+                {
+                    attack = line.Attack.Value;
+                    return true;
+                }
+            }
+
+            y += lineHeight;
+        }
+
+        return false;
+    }
 
     public EntityDescription(
         Entity entity,
@@ -21,108 +73,144 @@ public class EntityDescription : Menu
         : base(spriteBatch, font, graphicsDevice)
     {
         _entity = entity;
+        _pixel = new Texture2D(graphicsDevice, 1, 1);
+        _pixel.SetData(new[] { Color.White });
     }
+
     protected override void HandleInput(
         GameTime gameTime,
         KeyboardState keyboard)
     {
-        // Input handling can be added later if needed.
     }
 
     protected override void DrawContent(GameTime gameTime)
     {
-        Viewport viewport = GraphicsDevice.Viewport;
-        const float scale = 1f;
-        float columnWidth = Math.Min(480f, viewport.Width * 0.42f);
-        float x = viewport.Width - columnWidth - Margin - Padding;
-        float y = Margin + Padding;
+        Rectangle bounds = GetPanelBounds();
+        float y = bounds.Y + MenuPanelRenderer.Padding;
+        float lineHeight = Font.LineSpacing + 5f;
+        List<DescriptionLine> lines = BuildLines(
+            bounds.Width - MenuPanelRenderer.Padding * 2f);
+        MenuPanelRenderer.DrawPanel(SpriteBatch, _pixel, bounds);
 
-        y = DrawWrappedText(_entity.Name, x, y, columnWidth, scale, Color.Gold);
-        y += 8f;
-
-        y = DrawWrappedText(_entity.Description, x, y, columnWidth, scale, Color.LightGray);
-        y += 12f;
-
-        y = DrawWrappedText(
-            $"HP: {_entity.HP}/{_entity.MaxHP}",
-            x,
-            y,
-            columnWidth,
-            scale,
-            Color.White
-        );
-        y += 16f;
-
-        y = DrawWrappedText("Resistances", x, y, columnWidth, scale, Color.Gold);
-        y += 4f;
-
-        string[] resistances =
+        foreach (DescriptionLine line in lines)
         {
-        $"Physical: {_entity.PhysicalPercent}%",
-        $"Magical: {_entity.MagicalPercent}%",
-        $"Bludgeoning: {_entity.Bludgeoning} ({_entity.BludgeoningPercent}%)",
-        $"Piercing: {_entity.Piercing} ({_entity.PiercingPercent}%)",
-        $"Slashing: {_entity.Slashing} ({_entity.SlashingPercent}%)",
-        $"Heat: {_entity.Heat} ({_entity.HeatPercent}%)",
-        $"Cold: {_entity.Cold} ({_entity.ColdPercent}%)",
-        $"Energy: {_entity.Energy} ({_entity.EnergyPercent}%)",
-        $"Necrotic: {_entity.Necrotic} ({_entity.NecroticPercent}%)",
-        $"Psychic: {_entity.Psychic} ({_entity.PsychicPercent}%)"
-    };
+            if (y + lineHeight > bounds.Bottom - MenuPanelRenderer.Padding)
+                break;
 
-        foreach (string resistance in resistances)
-            y = DrawWrappedText(resistance, x, y, columnWidth, scale, Color.White);
-    }
-
-    private float DrawWrappedText(
-        string text,
-        float x,
-        float y,
-        float maxWidth,
-        float scale,
-        Color color)
-    {
-        string line = string.Empty;
-        float lineHeight = Font.LineSpacing * scale + 4f;
-
-        foreach (string word in text.Split(' '))
-        {
-            string candidate = line.Length == 0 ? word : $"{line} {word}";
-
-            if (line.Length > 0 && Font.MeasureString(candidate).X * scale > maxWidth)
-            {
-                float lineX = x + maxWidth - Font.MeasureString(line).X * scale;
-                DrawReadableLine(line, lineX, y, scale, color);
-                y += lineHeight;
-                line = word;
-            }
-            else
-            {
-                line = candidate;
-            }
-        }
-
-        if (line.Length > 0)
-        {
-            float lineX = x + maxWidth - Font.MeasureString(line).X * scale;
-            DrawReadableLine(line, lineX, y, scale, color);
+            MenuPanelRenderer.DrawText(
+                SpriteBatch,
+                Font,
+                line.Text,
+                new Vector2(bounds.X + MenuPanelRenderer.Padding, y),
+                line.Color);
             y += lineHeight;
         }
 
-        return y;
+        MenuPanelRenderer.DrawCloseButton(SpriteBatch, _pixel, Font, bounds);
     }
 
-    private void DrawReadableLine(string text, float x, float y, float scale, Color color)
+    private Rectangle GetPanelBounds()
     {
-        Vector2 position = new Vector2(x, y);
-
-        SpriteBatch.DrawString(
-            Font, text, position + new Vector2(2f, 2f), Color.Black,
-            0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
-
-        SpriteBatch.DrawString(
-            Font, text, position, color,
-            0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+        Viewport viewport = GraphicsDevice.Viewport;
+        float width = Math.Max(
+            1f,
+            Math.Min(480f, viewport.Width - MenuPanelRenderer.Padding * 2f));
+        float height = Math.Min(
+            viewport.Height * 0.65f,
+            BuildLines(width - MenuPanelRenderer.Padding * 2f).Count
+                * (Font.LineSpacing + 5f)
+                + MenuPanelRenderer.Padding * 2f);
+        return new Rectangle(
+            (int)(viewport.Width - width - MenuPanelRenderer.Padding),
+            (int)MenuPanelRenderer.Padding,
+            (int)width,
+            (int)height);
     }
 
+    private List<DescriptionLine> BuildLines(float maxWidth)
+    {
+        var lines = new List<DescriptionLine>();
+        AddWrappedLines(lines, _entity.Name, maxWidth, Color.Gold);
+        if (!string.IsNullOrWhiteSpace(_entity.Description))
+            AddWrappedLines(lines, _entity.Description, maxWidth, Color.White);
+        AddWrappedLines(lines, $"HP: {_entity.HP}/{_entity.MaxHP}", maxWidth, Color.White);
+        AddWrappedLines(lines, $"AC: {_entity.AC}", maxWidth, Color.White);
+
+        if (_entity is IEntityCombatInfo combatInfo)
+        {
+            AddWrappedLines(lines, combatInfo.MovementDescription, maxWidth, Color.White);
+            if (_entity is PlayerChar playerCharacter)
+            {
+                AddWrappedLines(
+                    lines,
+                    $"Action points: {playerCharacter.ActionPointsCurrent}/{playerCharacter.ActionPointsTotal}",
+                    maxWidth,
+                    Color.White);
+            }
+
+            AddWrappedLines(lines, "Attacks", maxWidth, Color.Gold);
+            AddWrappedLines(
+                lines,
+                "Right-click an attack name for details.",
+                maxWidth,
+                Color.LightGray);
+
+            AttackStruct[] attacks = combatInfo.Attacks ?? Array.Empty<AttackStruct>();
+            if (attacks.Length == 0)
+            {
+                AddWrappedLines(lines, "None", maxWidth, Color.White);
+            }
+            else
+            {
+                foreach (AttackStruct attack in attacks)
+                {
+                    string attackName = string.IsNullOrWhiteSpace(attack.name)
+                        ? "Unnamed attack"
+                        : attack.name;
+                    AddWrappedLines(
+                        lines,
+                        attackName,
+                        maxWidth,
+                        Color.LimeGreen,
+                        attack);
+                }
+            }
+        }
+
+        AddWrappedLines(lines, "Resistances", maxWidth, Color.Gold);
+
+        string[] resistances =
+        {
+            $"Physical: {_entity.PhysicalPercent}%",
+            $"Magical: {_entity.MagicalPercent}%",
+            $"Bludgeoning: {_entity.Bludgeoning} ({_entity.BludgeoningPercent}%)",
+            $"Piercing: {_entity.Piercing} ({_entity.PiercingPercent}%)",
+            $"Slashing: {_entity.Slashing} ({_entity.SlashingPercent}%)",
+            $"Heat: {_entity.Heat} ({_entity.HeatPercent}%)",
+            $"Cold: {_entity.Cold} ({_entity.ColdPercent}%)",
+            $"Energy: {_entity.Energy} ({_entity.EnergyPercent}%)",
+            $"Necrotic: {_entity.Necrotic} ({_entity.NecroticPercent}%)",
+            $"Psychic: {_entity.Psychic} ({_entity.PsychicPercent}%)"
+        };
+
+        foreach (string resistance in resistances)
+            AddWrappedLines(lines, resistance, maxWidth, Color.White);
+
+        return lines;
+    }
+
+    private void AddWrappedLines(
+        List<DescriptionLine> lines,
+        string text,
+        float maxWidth,
+        Color color,
+        AttackStruct? attack = null)
+    {
+        foreach (string line in MenuPanelRenderer.WrapText(Font, text, maxWidth))
+        {
+            lines.Add(new DescriptionLine(line, color, attack));
+        }
+    }
+
+    public void Dispose() => _pixel.Dispose();
 }

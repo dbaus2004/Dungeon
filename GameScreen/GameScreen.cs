@@ -6,6 +6,8 @@ namespace Dungeon;
 
 public abstract class GameScreen
 {
+    public virtual Matrix SceneTransform => Matrix.Identity;
+
     public virtual void UnloadContent() { }
     public virtual void LoadContent(ContentManager content) { }
     public virtual void OnActivated() { }

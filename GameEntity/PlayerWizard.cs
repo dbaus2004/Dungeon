@@ -20,12 +20,15 @@ namespace Dungeon.Objects
         public double CurrentSpeed { get; set; }
         public int ActionPointsTotal { get; set; }
         public int ActionPointsCurrent { get; set; }
+        public string MovementDescription =>
+            $"Movement: {CurrentSpeed:0.##}/{MaxSpeed:0.##} tiles";
 
         public PlayerWizard(Vector2 position)
         {
             Sprite.Position = position;
             Name = "Player character";
             SetMaxHP(10);
+            AC = 10;
             Description = "This is the player character for the demo";
             MaxSpeed = 6.0;
             CurrentSpeed = 6.0;

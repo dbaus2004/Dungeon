@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Dungeon.AILogic;
 using Dungeon.Collisions;
 using Dungeon.DiceClasses;
 using Dungeon.Input;
@@ -20,17 +21,25 @@ namespace Dungeon;
 
 public class DemoScreen : GameScreen
 {
+    private const float EvilWizardMovementSpeed = 360f;
+    private const int CameraDragThresholdPixels = 5;
+    private const float CameraFollowSpeed = 5f;
+    private const float CameraSafeZoneFraction = 0.5f;
+
     private readonly Game _game;
     private readonly SpriteBatch _spriteBatch;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly IDiceRoller _diceRoller;
     private readonly CombatResolver _combatResolver;
+    private readonly EvilWizardAI _evilWizardAI;
     private readonly IEntityFactory _entityFactory;
     private readonly Tilemap _tilemap;
     private readonly string _mapFilename;
     private readonly GameSaveData _initialSaveData;
     private readonly Action<DemoScreen> _openPauseMenu;
+    private readonly Action _returnToMainMenu;
     private AttackLog _attackLog;
+    private GameOverMenu _gameOverMenu;
     private SpriteFont _attackLogFont;
     private EntityDescription _entityDescription;
     private PlayerMenu _playerMenu;
@@ -45,26 +54,42 @@ public class DemoScreen : GameScreen
     private Song _backgroundMusic;
     private readonly IInputState _inputState;
     private readonly List<FireballSprite> _fireballs = new List<FireballSprite>();
+    private readonly List<string> _enemyTurnLogs = new();
     private readonly Texture2D[] _aimArrowTextures = new Texture2D[4];
     private ContentManager _content;
     private FireballExplosion _fireballExplosion;
     private GameTime _gameTime;
     private Vector2 _aimMousePosition;
+    private Vector2 _cameraOffset;
+    private bool _cameraFollowingEnemyTurn;
+    private bool _leftMouseDown;
+    private bool _leftMouseDragged;
+    private bool _leftCameraDragAllowed;
+    private Point _leftMouseDownPosition;
+    private Point _leftMouseLastPosition;
+    private bool _middleMouseDown;
+    private bool _middleMouseDragged;
+    private bool _middleCameraDragAllowed;
+    private Point _middleMouseDownPosition;
+    private Point _middleMouseLastPosition;
 
     private readonly List<Entity> _entities = new();
     private readonly List<Entity> _mobs = new();
     private readonly Dictionary<Point, double> _reachableMovementTiles = new();
     private Texture2D _movementHighlightPixel;
     private bool _movementMode;
+    private bool _enemyTurnActive;
+    private int _nextEnemyIndex;
+    private EvilWizard _activeEnemy;
+    private EvilWizardTurnPlan _activeEnemyPlan;
+    private int _activeEnemyWaypointIndex;
+    private Vector2 _activeEnemySegmentStart;
+    private double _activeEnemySegmentElapsed;
+    private FireballSprite _activeEnemyFireball;
     public Entity Player { get; private set; }
     public bool HasUnsavedChanges { get; private set; }
-
-    private static readonly (int X, int Y)[] MovementDirections =
-    {
-        (-1, -1), (0, -1), (1, -1),
-        (-1, 0),             (1, 0),
-        (-1, 1),  (0, 1),  (1, 1)
-    };
+    public override Matrix SceneTransform =>
+        Matrix.CreateTranslation(_cameraOffset.X, _cameraOffset.Y, 0f);
 
     private const string DefaultMapFilename = "DemoDungeon.tmj";
     private const string DefaultTilesetAssetName =
@@ -80,7 +105,8 @@ public class DemoScreen : GameScreen
         string mapFilename = DefaultMapFilename,
         string tilesetAssetName = DefaultTilesetAssetName,
         GameSaveData saveData = null,
-        Action<DemoScreen> openPauseMenu = null
+        Action<DemoScreen> openPauseMenu = null,
+        Action returnToMainMenu = null
     )
     {
         _game = game;
@@ -89,11 +115,13 @@ public class DemoScreen : GameScreen
         _graphicsDevice = graphicsDevice;
         _diceRoller = diceRoller ?? Dice.DefaultRoller;
         _combatResolver = new CombatResolver(_diceRoller);
+        _evilWizardAI = new EvilWizardAI(_combatResolver);
         _entityFactory = entityFactory ?? new EntityFactory(_diceRoller);
         _mapFilename = mapFilename;
         _tilemap = new Tilemap(mapFilename, tilesetAssetName);
         _initialSaveData = saveData;
         _openPauseMenu = openPauseMenu;
+        _returnToMainMenu = returnToMainMenu;
     }
 
     public override void LoadContent(ContentManager content)
@@ -102,6 +130,7 @@ public class DemoScreen : GameScreen
 
         _attackLogFont = content.Load<SpriteFont>("arial");
         _attackLog = new AttackLog(_spriteBatch, _attackLogFont, _graphicsDevice);
+        _gameOverMenu = new GameOverMenu(_spriteBatch, _attackLogFont, _graphicsDevice);
         _movementHighlightPixel = new Texture2D(_graphicsDevice, 1, 1);
         _movementHighlightPixel.SetData(new[] { Color.White });
         for (int i = 0; i < _aimArrowTextures.Length; i++)
@@ -170,6 +199,7 @@ public class DemoScreen : GameScreen
 
         if (_initialSaveData != null)
             RestoreGameSave(_initialSaveData);
+        CheckForGameOver();
 
         foreach (Entity entity in _entities)
         {
@@ -188,6 +218,10 @@ public class DemoScreen : GameScreen
     {
         MediaPlayer.Stop();
         _attackLog?.Dispose();
+        _gameOverMenu?.Dispose();
+        _gameOverMenu = null;
+        _entityDescription?.Dispose();
+        _entityDescription = null;
         _playerMenu?.Dispose();
         _attackDescriptionMenu?.Dispose();
         _movementHighlightPixel?.Dispose();
@@ -214,6 +248,9 @@ public class DemoScreen : GameScreen
 
     public override void OnDeactivated()
     {
+        _leftMouseDown = false;
+        _middleMouseDown = false;
+
         if (_fireballExplosion != null)
         {
             _fireballExplosion.Enabled = false;
@@ -225,6 +262,31 @@ public class DemoScreen : GameScreen
 
     public override bool HandleCancel()
     {
+        if (_gameOverMenu?.IsOpen == true)
+            return true;
+
+        if (_enemyTurnActive)
+            return true;
+
+        if (_attackDescriptionMenu.IsOpen || _entityDescription?.IsOpen == true)
+        {
+            _attackDescriptionMenu.Close();
+            _entityDescription?.Close();
+            return true;
+        }
+
+        if (_selectedAttack.HasValue || _selectedAttackIndex.HasValue)
+        {
+            ClearSelectedAttack();
+            return true;
+        }
+
+        if (_movementMode)
+        {
+            CancelMovement();
+            return true;
+        }
+
         if (_openPauseMenu == null)
             return false;
 
@@ -236,7 +298,31 @@ public class DemoScreen : GameScreen
     {
         _gameTime = gameTime;
         Point mousePosition = _inputState.MousePosition;
-        _aimMousePosition = new Vector2(mousePosition.X, mousePosition.Y);
+        Point? leftClickPosition = UpdateCameraInput(mousePosition);
+        UpdateEnemyCamera(gameTime);
+        _aimMousePosition = ScreenToWorld(mousePosition);
+        if (_gameOverMenu.IsOpen)
+        {
+            if (leftClickPosition.HasValue
+                && _gameOverMenu.HandlesBackToMainMenuClick(leftClickPosition.Value))
+            {
+                if (_returnToMainMenu == null)
+                    throw new InvalidOperationException(
+                        "A return-to-main-menu action is required to leave the game-over menu.");
+
+                _returnToMainMenu();
+            }
+
+            return;
+        }
+
+        if (_enemyTurnActive)
+        {
+            UpdateFireballs(gameTime);
+            UpdateEnemyTurn(gameTime);
+            return;
+        }
+
         if (_inputState.IsNewKeyPress(Keys.Space))
         {
             EndTurn();
@@ -246,6 +332,19 @@ public class DemoScreen : GameScreen
         if (_inputState.IsNewRightMouseButtonPress())
         {
             Point mouse = _inputState.MousePosition;
+            Vector2 worldMousePosition = ScreenToWorld(mouse);
+            if (_entityDescription?.IsOpen == true)
+            {
+                if (_entityDescription.TryGetAttackAt(mouse, out AttackStruct describedAttack))
+                {
+                    _attackDescriptionMenu.Show(describedAttack);
+                    return;
+                }
+
+                if (_entityDescription.Bounds.Contains(mouse))
+                    return;
+            }
+
             if (_playerMenu.Contains(mouse))
             {
                 if (_playerMenu.TryGetAttackIndex(mouse, out int attackIndex))
@@ -265,7 +364,11 @@ public class DemoScreen : GameScreen
             CancelMovement();
             ClearSelectedAttack();
             _attackDescriptionMenu.Close();
-            var clickBounds = new BoundingRectangle(mouse.X, mouse.Y, 1, 1);
+            var clickBounds = new BoundingRectangle(
+                worldMousePosition.X,
+                worldMousePosition.Y,
+                1,
+                1);
 
             // Check from last drawn to first, in case entities overlap.
             for (int i = _entities.Count - 1; i >= 0; i--)
@@ -278,6 +381,7 @@ public class DemoScreen : GameScreen
                     && hitBox.CollidesWith(clickBounds)
                 )
                 {
+                    _entityDescription?.Dispose();
                     _entityDescription = new EntityDescription(
                         entity,
                         _spriteBatch,
@@ -293,9 +397,37 @@ public class DemoScreen : GameScreen
             _entityDescription?.Close();
         }
 
-        if (Player.IsAlive && _inputState.IsNewLeftMouseButtonPress())
+        if (leftClickPosition.HasValue)
         {
-            Point mouse = _inputState.MousePosition;
+            Point mouse = leftClickPosition.Value;
+            if (_attackDescriptionMenu.IsOpen)
+            {
+                if (_attackDescriptionMenu.IsCloseButton(mouse))
+                {
+                    _attackDescriptionMenu.Close();
+                    return;
+                }
+
+                if (_attackDescriptionMenu.Bounds.Contains(mouse))
+                    return;
+            }
+
+            if (_entityDescription?.IsOpen == true)
+            {
+                if (_entityDescription.IsCloseButton(mouse))
+                {
+                    _entityDescription.Close();
+                    return;
+                }
+
+                if (_entityDescription.IsOpen && _entityDescription.Bounds.Contains(mouse))
+                    return;
+            }
+        }
+
+        if (Player.IsAlive && leftClickPosition.HasValue)
+        {
+            Point mouse = leftClickPosition.Value;
             if (_playerMenu.Contains(mouse))
             {
                 if (_playerMenu.IsEndTurnButton(mouse))
@@ -333,7 +465,7 @@ public class DemoScreen : GameScreen
 
             AttackStruct attack = _selectedAttack.Value;
             ClearSelectedAttack();
-            Vector2 target = new Vector2(mouse.X, mouse.Y);
+            Vector2 target = ScreenToWorld(mouse);
 
             if (Player.Sprite is WizardSprite wizardSprite
                 && IsShotValid(wizardSprite, target, attack)
@@ -367,20 +499,15 @@ public class DemoScreen : GameScreen
                     _fireballHit.Play();
                     break;
                 }
+
+                CheckForGameOver();
             }
             else
             {
                 _latestAttackLog = "The shot is out of range or blocked by impassable tiles.";
             }
         }
-        for (int i = _fireballs.Count - 1; i >= 0; i--)
-        {
-            FireballSprite fireball = _fireballs[i];
-            fireball.Update(gameTime);
-
-            if (fireball.Destroyed)
-                _fireballs.RemoveAt(i);
-        }
+        UpdateFireballs(gameTime);
     }
 
     public override void Draw(SpriteBatch spriteBatch)
@@ -402,7 +529,11 @@ public class DemoScreen : GameScreen
 
     public override void DrawOverlay(SpriteBatch spriteBatch)
     {
-        _attackLog.Draw(_latestAttackLog, _playerMenu?.Height ?? 0);
+        int topInset = _entityDescription?.IsOpen == true
+            ? _entityDescription.Bounds.Bottom
+            : 0;
+        _attackLog.Draw(_latestAttackLog, _playerMenu?.Height ?? 0, topInset);
+
         _entityDescription?.Draw(_gameTime);
         _playerMenu?.Draw(
             _gameTime,
@@ -411,14 +542,180 @@ public class DemoScreen : GameScreen
             _selectedAttack,
             _movementMode);
         _attackDescriptionMenu?.Draw(_gameTime);
+        _gameOverMenu?.Draw();
     }
 
     private bool IsPlayerClicked(Point mouse)
     {
-        var clickBounds = new BoundingRectangle(mouse.X, mouse.Y, 1, 1);
+        Vector2 worldPosition = ScreenToWorld(mouse);
+        var clickBounds = new BoundingRectangle(worldPosition.X, worldPosition.Y, 1, 1);
         return Player.Sprite.HitBox is BoundingRectangle playerBounds
             && playerBounds.CollidesWith(clickBounds);
     }
+
+    private Point? UpdateCameraInput(Point mousePosition)
+    {
+        if (_inputState.IsNewLeftMouseButtonPress())
+        {
+            _leftMouseDown = true;
+            _leftMouseDragged = false;
+            _leftMouseDownPosition = mousePosition;
+            _leftMouseLastPosition = mousePosition;
+            _leftCameraDragAllowed = CanStartCameraDrag(mousePosition);
+        }
+
+        if (_inputState.IsNewMiddleMouseButtonPress())
+        {
+            _middleMouseDown = true;
+            _middleMouseDragged = false;
+            _middleMouseDownPosition = mousePosition;
+            _middleMouseLastPosition = mousePosition;
+            _middleCameraDragAllowed = CanStartCameraDrag(mousePosition);
+        }
+
+        bool middlePressed = _inputState.IsMiddleMouseButtonPressed();
+        if (_leftMouseDown && _inputState.IsLeftMouseButtonPressed())
+        {
+            UpdateCameraDrag(
+                mousePosition,
+                _leftMouseDownPosition,
+                ref _leftMouseLastPosition,
+                ref _leftMouseDragged,
+                _leftCameraDragAllowed && !middlePressed);
+        }
+
+        if (_middleMouseDown && middlePressed)
+        {
+            UpdateCameraDrag(
+                mousePosition,
+                _middleMouseDownPosition,
+                ref _middleMouseLastPosition,
+                ref _middleMouseDragged,
+                _middleCameraDragAllowed);
+        }
+
+        Point? clickPosition = null;
+        if (_leftMouseDown && !_inputState.IsLeftMouseButtonPressed())
+        {
+            if (!_leftMouseDragged)
+                clickPosition = _leftMouseDownPosition;
+
+            _leftMouseDown = false;
+        }
+
+        if (_middleMouseDown && !middlePressed)
+            _middleMouseDown = false;
+
+        return clickPosition;
+    }
+
+    private void UpdateCameraDrag(
+        Point mousePosition,
+        Point dragStart,
+        ref Point previousPosition,
+        ref bool hasDragged,
+        bool cameraDragAllowed)
+    {
+        int deltaX = mousePosition.X - dragStart.X;
+        int deltaY = mousePosition.Y - dragStart.Y;
+        if (!hasDragged
+            && deltaX * deltaX + deltaY * deltaY
+                < CameraDragThresholdPixels * CameraDragThresholdPixels)
+        {
+            previousPosition = mousePosition;
+            return;
+        }
+
+        Vector2 delta = hasDragged
+            ? new Vector2(
+                mousePosition.X - previousPosition.X,
+                mousePosition.Y - previousPosition.Y)
+            : new Vector2(deltaX, deltaY);
+        hasDragged = true;
+        previousPosition = mousePosition;
+
+        if (cameraDragAllowed)
+            SetCameraOffset(_cameraOffset + delta);
+    }
+
+    private void UpdateEnemyCamera(GameTime gameTime)
+    {
+        if (!_cameraFollowingEnemyTurn)
+            return;
+
+        Vector2 entityCenter;
+        if (_enemyTurnActive)
+        {
+            if (_activeEnemy == null)
+                return;
+
+            entityCenter =
+                _activeEnemy.Sprite.Position + _tilemap.DisplayTileSize / 2f;
+        }
+        else
+        {
+            entityCenter = Player.Sprite.Position + _tilemap.DisplayTileSize / 2f;
+        }
+
+        Vector2 targetOffset = GetCameraOffsetForSafeZone(entityCenter);
+        float elapsedSeconds = Math.Max(0f, (float)gameTime.ElapsedGameTime.TotalSeconds);
+        float amount = 1f - MathF.Exp(-CameraFollowSpeed * elapsedSeconds);
+        Vector2 nextOffset = Vector2.Lerp(_cameraOffset, targetOffset, amount);
+        if (Vector2.DistanceSquared(nextOffset, targetOffset) < 0.25f)
+            nextOffset = targetOffset;
+
+        SetCameraOffset(nextOffset);
+        if (!_enemyTurnActive && nextOffset == targetOffset)
+            _cameraFollowingEnemyTurn = false;
+    }
+
+    private Vector2 GetCameraOffsetForSafeZone(Vector2 entityCenter)
+    {
+        Viewport viewport = _graphicsDevice.Viewport;
+        float halfZoneWidth = viewport.Width * CameraSafeZoneFraction / 2f;
+        float halfZoneHeight = viewport.Height * CameraSafeZoneFraction / 2f;
+        float centerX = viewport.Width / 2f;
+        float centerY = viewport.Height / 2f;
+        float left = centerX - halfZoneWidth;
+        float right = centerX + halfZoneWidth;
+        float top = centerY - halfZoneHeight;
+        float bottom = centerY + halfZoneHeight;
+        Vector2 screenPosition = entityCenter + _cameraOffset;
+        Vector2 targetOffset = _cameraOffset;
+
+        if (screenPosition.X < left)
+            targetOffset.X += left - screenPosition.X;
+        else if (screenPosition.X > right)
+            targetOffset.X -= screenPosition.X - right;
+
+        if (screenPosition.Y < top)
+            targetOffset.Y += top - screenPosition.Y;
+        else if (screenPosition.Y > bottom)
+            targetOffset.Y -= screenPosition.Y - bottom;
+
+        return targetOffset;
+    }
+
+    private void SetCameraOffset(Vector2 offset)
+    {
+        _cameraOffset = offset;
+        if (_fireballExplosion != null)
+            _fireballExplosion.DrawTransform = SceneTransform;
+    }
+
+    private bool CanStartCameraDrag(Point mousePosition) =>
+        _gameOverMenu?.IsOpen != true
+        && !_enemyTurnActive
+        && !(_playerMenu?.Contains(mousePosition) ?? false)
+        && !(_attackDescriptionMenu?.IsOpen == true
+            && _attackDescriptionMenu.Bounds.Contains(mousePosition))
+        && !(_entityDescription?.IsOpen == true
+            && _entityDescription.Bounds.Contains(mousePosition));
+
+    private Vector2 ScreenToWorld(Point screenPosition) =>
+        new(
+            screenPosition.X - _cameraOffset.X,
+            screenPosition.Y - _cameraOffset.Y);
 
     private void StartMovement()
     {
@@ -431,44 +728,12 @@ public class DemoScreen : GameScreen
         _movementMode = true;
         _reachableMovementTiles.Clear();
 
-        var pending = new PriorityQueue<Point, double>();
-        _reachableMovementTiles.Add(playerTile, 0d);
-        pending.Enqueue(playerTile, 0d);
-
-        while (pending.TryDequeue(out Point tile, out double distance))
-        {
-            if (distance > _reachableMovementTiles[tile])
-                continue;
-
-            foreach ((int x, int y) in MovementDirections)
-            {
-                int nextX = tile.X + x;
-                int nextY = tile.Y + y;
-                var nextTile = new Point(nextX, nextY);
-                if (!IsMovementTileAccessible(nextTile))
-                    continue;
-
-                bool diagonal = x != 0 && y != 0;
-                if (diagonal
-                    && (!IsMovementTileAccessible(new Point(tile.X + x, tile.Y))
-                        || !IsMovementTileAccessible(new Point(tile.X, tile.Y + y))))
-                {
-                    continue;
-                }
-
-                double stepCost = diagonal ? Math.Sqrt(2d) : 1d;
-                double newDistance = distance + stepCost;
-                if (newDistance > _playerCharacter.CurrentSpeed
-                    || (_reachableMovementTiles.TryGetValue(nextTile, out double oldDistance)
-                        && oldDistance <= newDistance))
-                {
-                    continue;
-                }
-
-                _reachableMovementTiles[nextTile] = newDistance;
-                pending.Enqueue(nextTile, newDistance);
-            }
-        }
+        GridSearchResult reachableTiles = GridPathfinder.Search(
+            playerTile,
+            IsMovementTileAccessible,
+            _playerCharacter.CurrentSpeed);
+        foreach (KeyValuePair<Point, double> tile in reachableTiles.Distances)
+            _reachableMovementTiles.Add(tile.Key, tile.Value);
 
         _latestAttackLog = "Choose a highlighted tile to move to, or right-click to cancel.";
     }
@@ -495,7 +760,7 @@ public class DemoScreen : GameScreen
 
     private void TryMovePlayer(Point mouse)
     {
-        var position = new Vector2(mouse.X, mouse.Y);
+        Vector2 position = ScreenToWorld(mouse);
         if (!_tilemap.TryGetTileCoordinates(position, out Point destination)
             || !_reachableMovementTiles.TryGetValue(destination, out double movementCost))
         {
@@ -638,6 +903,150 @@ public class DemoScreen : GameScreen
         _attackDescriptionMenu.Close();
         _entityDescription?.Close();
 
+        _cameraFollowingEnemyTurn = true;
+        _leftMouseDown = false;
+        _middleMouseDown = false;
+        _enemyTurnLogs.Clear();
+        _nextEnemyIndex = 0;
+        _enemyTurnActive = true;
+        _latestAttackLog = "The evil wizards are taking their turns.";
+        StartNextEnemyTurn();
+    }
+
+    private void StartNextEnemyTurn()
+    {
+        while (Player.IsAlive && _nextEnemyIndex < _mobs.Count)
+        {
+            if (_mobs[_nextEnemyIndex++] is not EvilWizard wizard || !wizard.IsAlive)
+                continue;
+
+            EvilWizardTurnPlan plan = _evilWizardAI.PlanTurn(
+                wizard,
+                Player,
+                _tilemap,
+                _entities);
+            if (plan.MovementPath.Count == 0 && !plan.ShouldAttack)
+                continue;
+
+            _activeEnemy = wizard;
+            _activeEnemyPlan = plan;
+            _activeEnemyWaypointIndex = 0;
+            _activeEnemySegmentStart = wizard.Sprite.Position;
+            _activeEnemySegmentElapsed = 0d;
+
+            if (plan.MovementPath.Count == 0)
+                FinishEnemyMovement();
+
+            return;
+        }
+
+        CompleteEnemyTurn();
+    }
+
+    private void UpdateEnemyTurn(GameTime gameTime)
+    {
+        if (_activeEnemyFireball != null)
+        {
+            if (!_activeEnemyFireball.Destroyed)
+                return;
+
+            _activeEnemyFireball = null;
+            _fireballHit.Play();
+            CompleteActiveEnemyTurn();
+            return;
+        }
+
+        if (_activeEnemy == null)
+        {
+            StartNextEnemyTurn();
+            return;
+        }
+
+        double remainingTime = gameTime.ElapsedGameTime.TotalSeconds;
+        while (_activeEnemyWaypointIndex < _activeEnemyPlan.MovementPath.Count)
+        {
+            Vector2 destination = _activeEnemyPlan.MovementPath[_activeEnemyWaypointIndex];
+            double segmentDuration = Vector2.Distance(_activeEnemySegmentStart, destination)
+                / EvilWizardMovementSpeed;
+            double segmentTimeRemaining = segmentDuration - _activeEnemySegmentElapsed;
+
+            if (remainingTime >= segmentTimeRemaining)
+            {
+                _activeEnemy.Sprite.Position = destination;
+                remainingTime -= segmentTimeRemaining;
+                _activeEnemySegmentStart = destination;
+                _activeEnemySegmentElapsed = 0d;
+                _activeEnemyWaypointIndex++;
+                continue;
+            }
+
+            _activeEnemySegmentElapsed += remainingTime;
+            float progress = (float)(_activeEnemySegmentElapsed / segmentDuration);
+            _activeEnemy.Sprite.Position = Vector2.Lerp(
+                _activeEnemySegmentStart,
+                destination,
+                progress);
+            return;
+        }
+
+        FinishEnemyMovement();
+    }
+
+    private void FinishEnemyMovement()
+    {
+        if (!string.IsNullOrEmpty(_activeEnemyPlan.MovementLog))
+            AddEnemyTurnLog(_activeEnemyPlan.MovementLog);
+
+        if (_activeEnemyPlan.ShouldAttack && Player.IsAlive)
+        {
+            StartEnemyFireballAttack();
+            return;
+        }
+
+        CompleteActiveEnemyTurn();
+    }
+
+    private void StartEnemyFireballAttack()
+    {
+        Vector2 tileSize = _tilemap.DisplayTileSize;
+        Vector2 origin = _activeEnemy.Sprite.Position + tileSize / 2f;
+        Vector2 destination = Player.Sprite.Position + tileSize / 2f;
+
+        var fireball = new FireballSprite(_fireballExplosion, origin, destination);
+        fireball.LoadContent(_content);
+        _fireballs.Add(fireball);
+        _activeEnemyFireball = fireball;
+        _fireballShoot.Play();
+
+        CombatResult result = _evilWizardAI.ResolveMeleeAttack(_activeEnemy, Player);
+        AddEnemyTurnLog(result.Log);
+        HasUnsavedChanges = true;
+    }
+
+    private void CompleteActiveEnemyTurn()
+    {
+        _activeEnemy = null;
+        _activeEnemyPlan = null;
+        _activeEnemyWaypointIndex = 0;
+        _activeEnemySegmentElapsed = 0d;
+
+        if (!Player.IsAlive)
+        {
+            CompleteEnemyTurn();
+            return;
+        }
+
+        StartNextEnemyTurn();
+    }
+
+    private void CompleteEnemyTurn()
+    {
+        _enemyTurnActive = false;
+        _activeEnemy = null;
+        _activeEnemyPlan = null;
+        _activeEnemyFireball = null;
+        CheckForGameOver();
+
         foreach (Entity entity in _entities)
         {
             if (entity is not PlayerChar character)
@@ -648,7 +1057,56 @@ public class DemoScreen : GameScreen
         }
 
         HasUnsavedChanges = true;
-        _latestAttackLog = "Turn ended. Action points and movement refreshed.";
+        _latestAttackLog = _enemyTurnLogs.Count > 0
+            ? string.Join(Environment.NewLine, _enemyTurnLogs)
+            : "Turn ended. Action points and movement refreshed.";
+    }
+
+    private void AddEnemyTurnLog(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return;
+
+        _enemyTurnLogs.Add(message);
+        _latestAttackLog = string.Join(Environment.NewLine, _enemyTurnLogs);
+    }
+
+    private void UpdateFireballs(GameTime gameTime)
+    {
+        for (int i = _fireballs.Count - 1; i >= 0; i--)
+        {
+            FireballSprite fireball = _fireballs[i];
+            fireball.Update(gameTime);
+
+            if (fireball.Destroyed)
+                _fireballs.RemoveAt(i);
+        }
+    }
+
+    private void CheckForGameOver()
+    {
+        if (_gameOverMenu == null || _gameOverMenu.IsOpen)
+            return;
+
+        if (!Player.IsAlive)
+        {
+            _gameOverMenu.Show(hasWon: false);
+            return;
+        }
+
+        bool foundWizard = false;
+        foreach (Entity mob in _mobs)
+        {
+            if (mob is not EvilWizard)
+                continue;
+
+            foundWizard = true;
+            if (mob.IsAlive)
+                return;
+        }
+
+        if (foundWizard)
+            _gameOverMenu.Show(hasWon: true);
     }
 
     public GameSaveData CaptureSaveData()

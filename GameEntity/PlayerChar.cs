@@ -5,9 +5,8 @@ using System;
 
 namespace Dungeon.Objects
 {
-    public interface PlayerChar
+    public interface PlayerChar : IEntityCombatInfo
     {
-        AttackStruct[] Attacks {get; set;}
         double MaxSpeed {get; set;}
         double CurrentSpeed {get; set;}
         int ActionPointsTotal {get; set;}

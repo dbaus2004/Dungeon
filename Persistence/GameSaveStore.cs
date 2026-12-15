@@ -43,8 +43,16 @@ public sealed class GameSaveStore
         string destination = GetSlotPath(slot);
         string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         string json = JsonSerializer.Serialize(saveData, SerializerOptions);
-        File.WriteAllText(temporary, json);
-        File.Move(temporary, destination, true);
+        try
+        {
+            File.WriteAllText(temporary, json);
+            File.Move(temporary, destination, true);
+        }
+        finally
+        {
+            if (File.Exists(temporary))
+                File.Delete(temporary);
+        }
     }
 
     public GameSaveData Load(int slot)

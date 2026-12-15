@@ -7,10 +7,6 @@ namespace Dungeon.Menu;
 
 public sealed class AttackLog : IDisposable
 {
-    private const float Margin = 20f;
-    private const float Padding = 12f;
-    private const float Scale = 1.0f;
-
     private readonly SpriteBatch _spriteBatch;
     private readonly SpriteFont _font;
     private readonly GraphicsDevice _graphicsDevice;
@@ -26,100 +22,51 @@ public sealed class AttackLog : IDisposable
         _pixel.SetData(new[] { Color.White });
     }
 
-    public void Draw(string text, int bottomInset = 0)
+    public void Draw(string text, int bottomInset = 0, int topInset = 0)
     {
         if (string.IsNullOrWhiteSpace(text))
             return;
 
         Viewport viewport = _graphicsDevice.Viewport;
-        float maxTextWidth = Math.Min(500f, viewport.Width * 0.4f) - Padding * 2f;
-        List<string> lines = WrapText(text, maxTextWidth);
-
-        float lineHeight = _font.LineSpacing * Scale;
-        int maxLines = Math.Max(
-            1,
-            (int)((viewport.Height - bottomInset - Margin * 2f - Padding * 2f) / lineHeight));
-
+        float padding = MenuPanelRenderer.Padding;
+        float panelWidth = Math.Max(1f, Math.Min(500f, viewport.Width - padding * 2f));
+        float lineHeight = _font.LineSpacing + 5f;
+        float maxPanelHeight = viewport.Height - bottomInset - topInset - padding * 2f;
+        int maxLines = Math.Max(1, (int)((maxPanelHeight - padding * 2f) / lineHeight) - 1);
+        List<string> lines = MenuPanelRenderer.WrapText(
+            _font,
+            text,
+            panelWidth - padding * 2f);
         if (lines.Count > maxLines)
             lines = lines.GetRange(lines.Count - maxLines, maxLines);
 
-        float panelWidth = Math.Min(500f, viewport.Width * 0.4f);
-        float panelHeight = lines.Count * lineHeight + Padding * 2f;
-        float panelX = viewport.Width - panelWidth - Margin;
-        float panelY = viewport.Height - panelHeight - Margin - bottomInset;
+        float panelHeight = (lines.Count + 1) * lineHeight + padding * 2f;
+        var bounds = new Rectangle(
+            (int)(viewport.Width - panelWidth - padding),
+            (int)(viewport.Height - panelHeight - padding - bottomInset),
+            (int)panelWidth,
+            (int)panelHeight);
+        MenuPanelRenderer.DrawPanel(_spriteBatch, _pixel, bounds);
 
-        _spriteBatch.Draw(
-            _pixel,
-            new Rectangle(
-                (int)panelX,
-                (int)panelY,
-                (int)panelWidth,
-                (int)panelHeight),
-            Color.Black * 0.75f);
-
-        float y = panelY + Padding;
+        float y = bounds.Y + padding;
+        MenuPanelRenderer.DrawText(
+            _spriteBatch,
+            _font,
+            "Combat Log",
+            new Vector2(bounds.X + padding, y),
+            Color.Gold);
+        y += lineHeight;
 
         foreach (string line in lines)
         {
-            float textWidth = _font.MeasureString(line).X * Scale;
-            Vector2 position = new Vector2(
-                viewport.Width - Margin - Padding - textWidth,
-                y);
-
-            _spriteBatch.DrawString(
+            MenuPanelRenderer.DrawText(
+                _spriteBatch,
                 _font,
                 line,
-                position + new Vector2(1f, 1f),
-                Color.Black,
-                0f,
-                Vector2.Zero,
-                Scale,
-                SpriteEffects.None,
-                0f);
-
-            _spriteBatch.DrawString(
-                _font,
-                line,
-                position,
-                Color.White,
-                0f,
-                Vector2.Zero,
-                Scale,
-                SpriteEffects.None,
-                0f);
-
+                new Vector2(bounds.X + padding, y),
+                Color.White);
             y += lineHeight;
         }
-    }
-
-    private List<string> WrapText(string text, float maxWidth)
-    {
-        var lines = new List<string>();
-
-        foreach (string paragraph in text.Replace("\r", string.Empty).Split('\n'))
-        {
-            string line = string.Empty;
-
-            foreach (string word in paragraph.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            {
-                string candidate = line.Length == 0 ? word : $"{line} {word}";
-
-                if (line.Length > 0 && _font.MeasureString(candidate).X * Scale > maxWidth)
-                {
-                    lines.Add(line);
-                    line = word;
-                }
-                else
-                {
-                    line = candidate;
-                }
-            }
-
-            if (line.Length > 0)
-                lines.Add(line);
-        }
-
-        return lines;
     }
 
     public void Dispose()

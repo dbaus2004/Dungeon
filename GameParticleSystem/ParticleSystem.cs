@@ -83,6 +83,7 @@ namespace Dungeon.ParticleSystem
         /// The available particles in the system 
         /// </summary>
         public int FreeParticleCount => freeParticles.Count;
+        public Matrix DrawTransform { get; set; } = Matrix.Identity;
 
         #endregion
 
@@ -229,7 +230,7 @@ namespace Dungeon.ParticleSystem
             if (texture == null)
                 throw new InvalidOperationException("Call EnsureContentLoaded before drawing the particle system.");
 
-            _spriteBatch.Begin(blendState: blendState);
+            _spriteBatch.Begin(blendState: blendState, transformMatrix: DrawTransform);
 
             foreach (Particle p in particles)
             {

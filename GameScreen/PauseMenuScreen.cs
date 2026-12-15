@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 using Dungeon.Input;
+using Dungeon.Menu;
 using Dungeon.Persistence;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -50,6 +51,8 @@ public sealed class PauseMenuScreen : GameScreen
     private int? _deleteSlot;
     private PendingAction _pendingAction;
     private string _message;
+
+    public override Matrix SceneTransform => _gameplay.SceneTransform;
 
     public PauseMenuScreen(
         IInputState inputState,
@@ -521,10 +524,7 @@ public sealed class PauseMenuScreen : GameScreen
 
     private void DrawBorder(SpriteBatch spriteBatch, Rectangle bounds, Color color)
     {
-        spriteBatch.Draw(_pixel, new Rectangle(bounds.X, bounds.Y, bounds.Width, 2), color);
-        spriteBatch.Draw(_pixel, new Rectangle(bounds.X, bounds.Bottom - 2, bounds.Width, 2), color);
-        spriteBatch.Draw(_pixel, new Rectangle(bounds.X, bounds.Y, 2, bounds.Height), color);
-        spriteBatch.Draw(_pixel, new Rectangle(bounds.Right - 2, bounds.Y, 2, bounds.Height), color);
+        MenuPanelRenderer.DrawBorder(spriteBatch, _pixel, bounds, color);
     }
 
     private void DrawCenteredText(
@@ -535,10 +535,14 @@ public sealed class PauseMenuScreen : GameScreen
         Color color,
         float scale)
     {
-        Vector2 size = _font.MeasureString(text) * scale;
-        Vector2 position = new(centerX - size.X / 2f, centerY - size.Y / 2f);
-        spriteBatch.DrawString(_font, text, position + new Vector2(1f, 1f), Color.Black, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
-        spriteBatch.DrawString(_font, text, position, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+        MenuPanelRenderer.DrawCenteredText(
+            spriteBatch,
+            _font,
+            text,
+            centerX,
+            centerY,
+            color,
+            scale);
     }
 
     private static bool IsStorageException(Exception exception) =>

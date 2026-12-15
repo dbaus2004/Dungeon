@@ -35,28 +35,25 @@ public sealed class CombatResolver
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(attack);
 
-        var attackRoll = new AttackRoll(
-            attacker.Name,
-            target.Name,
-            target.AC,
-            new[] { (attack.AccuracyModifier, $"{attack.Name} accuracy") },
-            diceRoller: _diceRoller
-        );
-
-        if (!attackRoll.IsHit)
-            return new CombatResult(attackRoll, null);
-
-        var damage = new AttackDamage(target, _diceRoller);
-        damage.AddDamage(
-            attack.Damage,
-            attack.DamageType,
-            attack.DamageDice,
-            attack.DamageModifier,
-            attack.Name
-        );
-        damage.Apply();
-
-        return new CombatResult(attackRoll, damage);
+        return Resolve(
+            attacker,
+            target,
+            new AttackStruct
+            {
+                name = attack.Name,
+                ToHitModifiers = new[] { (attack.AccuracyModifier, $"{attack.Name} accuracy") },
+                ToCritModifiers = Array.Empty<(int Modifier, string Source)>(),
+                Damage = new[]
+                {
+                    new DamageStruct
+                    {
+                        damage = attack.Damage,
+                        damageType = attack.DamageType,
+                        diceType = attack.DamageDice
+                    }
+                },
+                DamageModifier = attack.DamageModifier
+            });
     }
 
     public CombatResult Resolve(Entity attacker, Entity target, AttackStruct attack)

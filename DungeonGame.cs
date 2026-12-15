@@ -82,7 +82,8 @@ public class DungeonGame : Game
             GraphicsDevice,
             this,
             saveData: saveData,
-            openPauseMenu: OpenPauseMenu);
+            openPauseMenu: OpenPauseMenu,
+            returnToMainMenu: () => _screenManager.ChangeScreen(CreateMainMenu(), Content));
 
     private void OpenPauseMenu(DemoScreen gameplay)
     {
@@ -109,7 +110,9 @@ public class DungeonGame : Game
     {
         GraphicsDevice.Clear(Color.Black);
 
-        _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+        _spriteBatch.Begin(
+            samplerState: SamplerState.PointClamp,
+            transformMatrix: _screenManager.SceneTransform);
         _screenManager.Draw(_spriteBatch);
         _spriteBatch.End();
 

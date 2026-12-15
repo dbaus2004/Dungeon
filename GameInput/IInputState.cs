@@ -6,6 +6,8 @@ public interface IInputState
     Point MousePosition { get; }
     bool IsLeftMouseButtonPressed();
     bool IsNewLeftMouseButtonPress();
+    bool IsMiddleMouseButtonPressed();
+    bool IsNewMiddleMouseButtonPress();
     bool IsRightMouseButtonPressed();
     bool IsNewRightMouseButtonPress();
     bool IsKeyPressed(Keys key);

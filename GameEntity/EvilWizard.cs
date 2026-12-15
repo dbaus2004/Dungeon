@@ -9,9 +9,36 @@ using Dungeon.DiceClasses;
 
 namespace Dungeon.Objects
 {
-    public class EvilWizard: Entity
+    public class EvilWizard: Entity, IEntityCombatInfo
     {
+        public const double MovementTilesPerTurn = 6d;
+
         public override ISprite Sprite {get; set;} = new EvilWizardSprite(new Vector2(0,0));
+        public AttackStruct[] Attacks { get; } =
+        {
+            new AttackStruct
+            {
+                name = "Evil Wizard melee attack",
+                ActionPoints = 0,
+                Range = 1,
+                ToHitModifiers = System.Array.Empty<(int Modifier, string Source)>(),
+                ToCritModifiers = System.Array.Empty<(int Modifier, string Source)>(),
+                DamageModifier = 0,
+                Damage = new[]
+                {
+                    new DamageStruct
+                    {
+                        damage = Damage.Bludgeoning,
+                        damageType = DamageType.Normal,
+                        diceType = DiceType.d6,
+                        modifier = 1
+                    }
+                }
+            }
+        };
+        public string MovementDescription =>
+            $"Movement: {MovementTilesPerTurn:0.##} tiles per turn";
+
         public EvilWizard(Vector2 position, IDiceRoller diceRoller = null)
         {
             diceRoller ??= Dice.DefaultRoller;

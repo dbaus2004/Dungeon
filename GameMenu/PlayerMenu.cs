@@ -118,9 +118,9 @@ public sealed class PlayerMenu : IDisposable
 
             _spriteBatch.Draw(_noTexture, bounds, tint);
             if (selectedAttackIndex == i)
-                _spriteBatch.Draw(_pixel, bounds, Color.Gold * 0.28f);
+                _spriteBatch.Draw(_pixel, bounds, Color.LimeGreen * 0.3f);
 
-            DrawBorder(bounds, selectedAttackIndex == i ? Color.Gold : Color.LightGray);
+            DrawBorder(bounds, selectedAttackIndex == i ? Color.LimeGreen : Color.LightGray);
             DrawButtonLabel(attack.name ?? "Attack", bounds, canAfford);
             DrawText(
                 $"AP {attack.ActionPoints}",
@@ -155,7 +155,7 @@ public sealed class PlayerMenu : IDisposable
                 $"Attack mode: {selectedAttack.Value.name} - left click target, right click cancel",
                 x,
                 menuBounds.Top - _font.LineSpacing - 4f,
-                Color.Gold);
+                Color.LimeGreen);
         }
         else if (movementMode)
         {
@@ -268,16 +268,12 @@ public sealed class PlayerMenu : IDisposable
 
     private void DrawBorder(Rectangle bounds, Color color)
     {
-        _spriteBatch.Draw(_pixel, new Rectangle(bounds.X, bounds.Y, bounds.Width, 2), color);
-        _spriteBatch.Draw(_pixel, new Rectangle(bounds.X, bounds.Bottom - 2, bounds.Width, 2), color);
-        _spriteBatch.Draw(_pixel, new Rectangle(bounds.X, bounds.Y, 2, bounds.Height), color);
-        _spriteBatch.Draw(_pixel, new Rectangle(bounds.Right - 2, bounds.Y, 2, bounds.Height), color);
+        MenuPanelRenderer.DrawBorder(_spriteBatch, _pixel, bounds, color);
     }
 
     private void DrawText(string text, float x, float y, Color color)
     {
-        _spriteBatch.DrawString(_font, text, new Vector2(x + 1f, y + 1f), Color.Black);
-        _spriteBatch.DrawString(_font, text, new Vector2(x, y), color);
+        MenuPanelRenderer.DrawText(_spriteBatch, _font, text, new Vector2(x, y), color);
     }
 
     private static string FormatSpeed(double speed) =>
